@@ -5,6 +5,7 @@
   var masterGain = null;
   var ambientGain = null;
   var callGain = null;
+  var callAnalyser = null;
 
   var ambientRunning = false;
   var ambientScene = 'forest';
@@ -13,6 +14,7 @@
   var ambientPulseTimer = null;
 
   var activeCallTimer = null;
+  var activeCallNodes = [];
   var activeBirdId = null;
   var callEndCallback = null;
 
@@ -32,7 +34,15 @@
 
       callGain = ctx.createGain();
       callGain.gain.value = 0.72;
-      callGain.connect(masterGain);
+
+      callAnalyser = ctx.createAnalyser();
+      callAnalyser.fftSize = 1024;
+      callAnalyser.smoothingTimeConstant = 0.76;
+      callAnalyser.minDecibels = -88;
+      callAnalyser.maxDecibels = -14;
+
+      callGain.connect(callAnalyser);
+      callAnalyser.connect(masterGain);
     }
 
     if (ctx.state === 'suspended') {
@@ -239,6 +249,9 @@
       vibGain.connect(osc.frequency);
       vib.start(startAt);
       vib.stop(startAt + duration + 0.02);
+      if (dest === callGain) {
+        activeCallNodes.push(vib, vibGain);
+      }
     }
 
     filter.type = opts.filterType || 'lowpass';
@@ -255,6 +268,9 @@
 
     osc.start(startAt);
     osc.stop(startAt + duration + 0.03);
+    if (dest === callGain) {
+      activeCallNodes.push(osc, filter, gain);
+    }
   }
 
   function scheduleNoiseBurst(audioCtx, dest, opts) {
@@ -283,6 +299,9 @@
 
     src.start(startAt);
     src.stop(startAt + duration + 0.03);
+    if (dest === callGain) {
+      activeCallNodes.push(src, filter, gain);
+    }
   }
 
   function playCallProfile(audioCtx, dest, profile) {
@@ -682,11 +701,24 @@
     return totalDuration;
   }
 
+  function clearActiveCallNodes() {
+    activeCallNodes.forEach(function (node) {
+      try {
+        if (typeof node.stop === 'function') node.stop();
+        if (typeof node.disconnect === 'function') node.disconnect();
+      } catch (e) {
+        // Node already stopped
+      }
+    });
+    activeCallNodes = [];
+  }
+
   function stopBirdCall() {
     if (activeCallTimer) {
       clearTimeout(activeCallTimer);
       activeCallTimer = null;
     }
+    clearActiveCallNodes();
     var prevCallback = callEndCallback;
     activeBirdId = null;
     callEndCallback = null;
@@ -707,12 +739,36 @@
     activeCallTimer = setTimeout(function () {
       activeBirdId = null;
       activeCallTimer = null;
+      clearActiveCallNodes();
       var cb = callEndCallback;
       callEndCallback = null;
       if (typeof cb === 'function') cb();
     }, Math.round(dur * 1000) + 80);
 
     return true;
+  }
+
+  function getCallFrequencyData(targetArray) {
+    if (!callAnalyser || !targetArray) return false;
+    callAnalyser.getByteFrequencyData(targetArray);
+    return true;
+  }
+
+  function getCallAnalyserInfo() {
+    if (!ctx || !callAnalyser) {
+      return {
+        ready: false,
+        binCount: 512,
+        fftSize: 1024,
+        sampleRate: 48000
+      };
+    }
+    return {
+      ready: true,
+      binCount: callAnalyser.frequencyBinCount,
+      fftSize: callAnalyser.fftSize,
+      sampleRate: ctx.sampleRate
+    };
   }
 
   global.AVIAN_AUDIO = {
@@ -729,6 +785,8 @@
     stopBirdCall: stopBirdCall,
     getActiveBirdId: function () {
       return activeBirdId;
-    }
+    },
+    getCallFrequencyData: getCallFrequencyData,
+    getCallAnalyserInfo: getCallAnalyserInfo
   };
 })(window);

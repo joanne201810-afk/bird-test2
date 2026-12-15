@@ -19,6 +19,7 @@
     continent: 'all',
     search: '',
     habitat: 'all',
+    migration: 'all',
     status: 'all',
     sort: 'accession',
     favoritesOnly: false,
@@ -41,6 +42,19 @@
     activeBirdId: null,
     lastAtlasScrollY: 0
   };
+
+  var SPECTRUM_BAR_COUNT = 52;
+  var spectrumState = {
+    rafId: null,
+    freqData: null,
+    barValues: [],
+    peakValues: [],
+    lastDrawAt: 0
+  };
+  for (var si = 0; si < SPECTRUM_BAR_COUNT; si++) {
+    spectrumState.barValues.push(0);
+    spectrumState.peakValues.push(0);
+  }
 
   var els = {};
 
@@ -111,6 +125,9 @@
       if (state.habitat !== 'all' && bird.habitat !== state.habitat) {
         return false;
       }
+      if (state.migration !== 'all' && bird.migrationType !== state.migration) {
+        return false;
+      }
       if (state.status !== 'all' && bird.statusCode !== state.status) {
         return false;
       }
@@ -126,7 +143,8 @@
           bird.order,
           bird.region,
           bird.continentLabel,
-          bird.habitat
+          bird.habitat,
+          bird.migrationType
         ]
           .join(' ')
           .toLowerCase();
@@ -274,6 +292,7 @@
           labelSpan.textContent = playing ? '停止鳥語音' : '播放鳥語音';
         }
       }
+      startDetailSpectrumLoop();
     }
     var quizCallBtn = document.getElementById('quiz-call-btn');
     if (quizCallBtn) {
@@ -336,6 +355,10 @@
       '<span aria-hidden="true">·</span>' +
       '<span class="tabular-nums">' +
       escapeHtml(coordStr) +
+      '</span>' +
+      '<span aria-hidden="true">·</span>' +
+      '<span>' +
+      escapeHtml(selected.migrationType) +
       '</span>' +
       '<span aria-hidden="true">·</span>' +
       '<span class="status-inline" data-code="' +
@@ -476,6 +499,7 @@
       state.continent !== 'all' ||
       state.search.trim() !== '' ||
       state.habitat !== 'all' ||
+      state.migration !== 'all' ||
       state.status !== 'all' ||
       state.favoritesOnly;
 
@@ -533,6 +557,10 @@
           '<span aria-hidden="true">·</span>' +
           '<span>' +
           escapeHtml(bird.habitat) +
+          '</span>' +
+          '<span aria-hidden="true">·</span>' +
+          '<span>' +
+          escapeHtml(bird.migrationType) +
           '</span>' +
           '<span aria-hidden="true">·</span>' +
           '<span class="status-inline" data-code="' +
@@ -1172,8 +1200,9 @@
       escapeHtml(bird.essay) +
       '</p>' +
       '<div class="detail-audio-box">' +
+      '<div class="detail-audio-header">' +
       '<div class="detail-audio-info">' +
-      '<p class="detail-audio-label">鳥語音與鳴聲紀錄</p>' +
+      '<p class="detail-audio-label">鳥語音與即時頻譜分析</p>' +
       '<p class="detail-audio-desc">' +
       escapeHtml(bird.call) +
       '</p>' +
@@ -1189,6 +1218,27 @@
       '</span>' +
       '</button>' +
       '</div>' +
+      '<div class="detail-spectrum-wrap">' +
+      '<div class="detail-spectrum-meta">' +
+      '<span id="detail-spectrum-status" class="detail-spectrum-status' +
+      (playing ? ' is-active' : '') +
+      '">' +
+      (playing ? '即時頻譜波動分析中' : '待命中 · 點擊播放鳥語音以觀察頻譜波動') +
+      '</span>' +
+      '<span id="detail-spectrum-peak" class="tabular-nums">主頻：—</span>' +
+      '</div>' +
+      '<canvas id="detail-spectrum-canvas" class="detail-spectrum-canvas" aria-label="' +
+      escapeHtml(bird.nameZh) +
+      ' 鳴聲即時音訊頻譜視覺化畫布"></canvas>' +
+      '<div class="detail-spectrum-axis tabular-nums" aria-hidden="true">' +
+      '<span>60 Hz</span>' +
+      '<span>250 Hz</span>' +
+      '<span>1 kHz</span>' +
+      '<span>3 kHz</span>' +
+      '<span>8 kHz</span>' +
+      '</div>' +
+      '</div>' +
+      '</div>' +
       '<dl class="accession-dl">' +
       '<div class="accession-row"><dt>分類位階</dt><dd>' +
       escapeHtml(bird.order + ' / ' + bird.family) +
@@ -1201,6 +1251,9 @@
       '</dd></div>' +
       '<div class="accession-row"><dt>生態棲地</dt><dd>' +
       escapeHtml(bird.habitat) +
+      '</dd></div>' +
+      '<div class="accession-row"><dt>遷徙類型</dt><dd>' +
+      escapeHtml(bird.migrationType) +
       '</dd></div>' +
       '<div class="accession-row"><dt>保育等級</dt><dd class="status-inline" data-code="' +
       escapeHtml(bird.statusCode) +
@@ -1294,6 +1347,209 @@
       saveNoteBtn.addEventListener('click', commitNote);
       noteInput.addEventListener('blur', commitNote);
     }
+
+    if (!playing) {
+      for (var r = 0; r < SPECTRUM_BAR_COUNT; r++) {
+        spectrumState.barValues[r] = 0;
+        spectrumState.peakValues[r] = 0;
+      }
+    }
+
+    startDetailSpectrumLoop();
+  }
+
+  function stopDetailSpectrumLoop() {
+    if (spectrumState.rafId !== null) {
+      window.cancelAnimationFrame(spectrumState.rafId);
+      spectrumState.rafId = null;
+    }
+  }
+
+  function renderDetailSpectrumFrame(now) {
+    var canvas = document.getElementById('detail-spectrum-canvas');
+    if (!canvas || !state.activeBirdId) {
+      stopDetailSpectrumLoop();
+      return;
+    }
+
+    var prefersReducedMotion =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion && now - spectrumState.lastDrawAt < 95) {
+      spectrumState.rafId = window.requestAnimationFrame(renderDetailSpectrumFrame);
+      return;
+    }
+    spectrumState.lastDrawAt = now;
+
+    var rect = canvas.getBoundingClientRect();
+    var width = Math.max(240, Math.round(rect.width || 480));
+    var height = Math.max(72, Math.round(rect.height || 96));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+
+    var ctx2d = canvas.getContext('2d');
+    if (!ctx2d) {
+      stopDetailSpectrumLoop();
+      return;
+    }
+
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx2d.clearRect(0, 0, width, height);
+
+    var isPlaying = Boolean(state.activeBirdId && state.playingBirdId === state.activeBirdId);
+    var statusEl = document.getElementById('detail-spectrum-status');
+    var peakEl = document.getElementById('detail-spectrum-peak');
+
+    var hasAudioData = false;
+    var analyserInfo = AUDIO && AUDIO.getCallAnalyserInfo ? AUDIO.getCallAnalyserInfo() : null;
+    if (isPlaying && AUDIO && AUDIO.getCallFrequencyData && analyserInfo && analyserInfo.ready) {
+      if (!spectrumState.freqData || spectrumState.freqData.length !== analyserInfo.binCount) {
+        spectrumState.freqData = new Uint8Array(analyserInfo.binCount);
+      }
+      hasAudioData = AUDIO.getCallFrequencyData(spectrumState.freqData);
+    }
+
+    var fMin = 60;
+    var fMax = 8000;
+    var sampleRate = analyserInfo ? analyserInfo.sampleRate : 48000;
+    var fftSize = analyserInfo ? analyserInfo.fftSize : 1024;
+    var binHz = sampleRate / fftSize;
+
+    var peakBinIdx = 0;
+    var peakBinVal = 0;
+    var maxBarEnergy = 0;
+
+    if (hasAudioData) {
+      for (var k = 1; k < spectrumState.freqData.length; k++) {
+        if (spectrumState.freqData[k] > peakBinVal) {
+          peakBinVal = spectrumState.freqData[k];
+          peakBinIdx = k;
+        }
+      }
+    }
+
+    for (var i = 0; i < SPECTRUM_BAR_COUNT; i++) {
+      var target = 0;
+      if (hasAudioData) {
+        var fracStart = i / SPECTRUM_BAR_COUNT;
+        var fracEnd = (i + 1) / SPECTRUM_BAR_COUNT;
+        var freqStart = fMin * Math.pow(fMax / fMin, fracStart);
+        var freqEnd = fMin * Math.pow(fMax / fMin, fracEnd);
+
+        var binStart = Math.max(1, Math.floor(freqStart / binHz));
+        var binEnd = Math.min(spectrumState.freqData.length - 1, Math.ceil(freqEnd / binHz));
+        if (binEnd < binStart) binEnd = binStart;
+
+        var sum = 0;
+        var count = 0;
+        for (var b = binStart; b <= binEnd; b++) {
+          sum += spectrumState.freqData[b];
+          count++;
+        }
+        target = count > 0 ? sum / (count * 255) : 0;
+      }
+
+      if (target >= spectrumState.barValues[i]) {
+        spectrumState.barValues[i] = spectrumState.barValues[i] * 0.25 + target * 0.75;
+      } else {
+        spectrumState.barValues[i] *= isPlaying ? 0.82 : 0.78;
+      }
+
+      if (spectrumState.barValues[i] >= spectrumState.peakValues[i]) {
+        spectrumState.peakValues[i] = spectrumState.barValues[i];
+      } else {
+        spectrumState.peakValues[i] = Math.max(0, spectrumState.peakValues[i] - 0.011);
+      }
+
+      if (spectrumState.barValues[i] > maxBarEnergy || spectrumState.peakValues[i] > maxBarEnergy) {
+        maxBarEnergy = Math.max(spectrumState.barValues[i], spectrumState.peakValues[i]);
+      }
+    }
+
+    if (statusEl) {
+      statusEl.classList.toggle('is-active', isPlaying);
+      statusEl.textContent = isPlaying
+        ? '即時頻譜波動分析中'
+        : '待命中 · 點擊播放鳥語音以觀察頻譜波動';
+    }
+
+    if (peakEl) {
+      if (isPlaying && peakBinVal > 22) {
+        var domHz = Math.round(peakBinIdx * binHz);
+        peakEl.textContent = '主頻：' + domHz.toLocaleString('en-US') + ' Hz';
+      } else {
+        peakEl.textContent = '主頻：—';
+      }
+    }
+
+    // Draw subtle horizontal archival reference grid
+    var padTop = 8;
+    var padBottom = 4;
+    var plotHeight = height - padTop - padBottom;
+
+    ctx2d.strokeStyle = 'rgba(28, 25, 23, 0.07)';
+    ctx2d.lineWidth = 1;
+    [0.25, 0.5, 0.75].forEach(function (ratio) {
+      var gy = Math.round(padTop + plotHeight * ratio) + 0.5;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, gy);
+      ctx2d.lineTo(width, gy);
+      ctx2d.stroke();
+    });
+
+    ctx2d.strokeStyle = 'rgba(28, 25, 23, 0.14)';
+    ctx2d.beginPath();
+    ctx2d.moveTo(0, height - padBottom + 0.5);
+    ctx2d.lineTo(width, height - padBottom + 0.5);
+    ctx2d.stroke();
+
+    var gap = 3;
+    var barW = Math.max(2, (width - gap * (SPECTRUM_BAR_COUNT - 1)) / SPECTRUM_BAR_COUNT);
+
+    for (var j = 0; j < SPECTRUM_BAR_COUNT; j++) {
+      var val = spectrumState.barValues[j];
+      var peak = spectrumState.peakValues[j];
+      var x = j * (barW + gap);
+      var barH = Math.max(2, val * plotHeight);
+      var y = height - padBottom - barH;
+
+      if (val < 0.015) {
+        ctx2d.fillStyle = 'rgba(28, 25, 23, 0.14)';
+      } else if (val > 0.68) {
+        ctx2d.fillStyle = '#9a3412';
+      } else {
+        ctx2d.fillStyle = '#14532d';
+      }
+
+      var radius = Math.min(2, barW / 2, barH / 2);
+      ctx2d.beginPath();
+      if (typeof ctx2d.roundRect === 'function') {
+        ctx2d.roundRect(x, y, barW, barH, [radius, radius, 0, 0]);
+      } else {
+        ctx2d.rect(x, y, barW, barH);
+      }
+      ctx2d.fill();
+
+      if (peak > 0.04) {
+        var capY = Math.max(padTop, height - padBottom - peak * plotHeight - 2);
+        ctx2d.fillStyle = '#9a3412';
+        ctx2d.fillRect(x, capY, barW, 2);
+      }
+    }
+
+    if (isPlaying || maxBarEnergy > 0.004) {
+      spectrumState.rafId = window.requestAnimationFrame(renderDetailSpectrumFrame);
+    } else {
+      spectrumState.rafId = null;
+    }
+  }
+
+  function startDetailSpectrumLoop() {
+    stopDetailSpectrumLoop();
+    spectrumState.rafId = window.requestAnimationFrame(renderDetailSpectrumFrame);
   }
 
   function openLightbox(bird) {
@@ -1354,6 +1610,7 @@
       }
     }
 
+    stopDetailSpectrumLoop();
     state.activeBirdId = null;
     els.detailView.hidden = true;
     els.catalogView.hidden = false;
@@ -1398,12 +1655,14 @@
     state.continent = 'all';
     state.search = '';
     state.habitat = 'all';
+    state.migration = 'all';
     state.status = 'all';
     state.sort = 'accession';
     state.favoritesOnly = false;
 
     els.searchInput.value = '';
     els.habitatFilter.value = 'all';
+    els.migrationFilter.value = 'all';
     els.statusFilter.value = 'all';
     els.sortSelect.value = 'accession';
     els.favoritesOnlyBtn.setAttribute('aria-pressed', 'false');
@@ -1477,6 +1736,11 @@
 
     els.habitatFilter.addEventListener('change', function () {
       state.habitat = els.habitatFilter.value;
+      renderBirdsGrid();
+    });
+
+    els.migrationFilter.addEventListener('change', function () {
+      state.migration = els.migrationFilter.value;
       renderBirdsGrid();
     });
 
@@ -1738,6 +2002,11 @@
     });
 
     window.addEventListener('hashchange', handleRouteChange);
+    window.addEventListener('resize', function () {
+      if (state.activeBirdId && spectrumState.rafId === null) {
+        startDetailSpectrumLoop();
+      }
+    });
   }
 
   function init() {
@@ -1748,6 +2017,7 @@
       continentTabs: document.getElementById('continent-tabs'),
       searchInput: document.getElementById('search-input'),
       habitatFilter: document.getElementById('habitat-filter'),
+      migrationFilter: document.getElementById('migration-filter'),
       statusFilter: document.getElementById('status-filter'),
       sortSelect: document.getElementById('sort-select'),
       favoritesOnlyBtn: document.getElementById('favorites-only-btn'),
