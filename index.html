@@ -498,16 +498,30 @@
                   <canvas
                     id="field-stage-canvas"
                     class="field-stage-canvas"
-                    aria-label="鳥類棲地環境變化餵食與野外攝影取景畫布"
+                    aria-label="鳥類棲地環境變化餵食與野外攝影取景畫布，支援滑鼠移動引導與拖曳定位"
                   ></canvas>
                   <div id="field-shutter-flash" class="field-shutter-flash" aria-hidden="true"></div>
                 </div>
+                <p class="field-canvas-hint">
+                  互動提示：移動滑鼠可引導鳥兒轉向跟隨，點擊場景任一點或直接拖曳鳥兒即可自由移動位置與取景構圖。
+                </p>
 
                 <div class="field-camera-bar">
                   <p id="field-observation-log" class="field-observation-log" aria-live="polite">
                     選擇目標鳥種並觀察環境是否符合其自然習性，適時投放食物即可引導靠近取景。
                   </p>
                   <div class="field-camera-actions">
+                    <button
+                      type="button"
+                      id="field-follow-toggle-btn"
+                      class="btn btn-outline filter-toggle"
+                      aria-pressed="true"
+                    >
+                      滑鼠跟隨：開啟
+                    </button>
+                    <button type="button" id="field-habit-btn" class="btn btn-outline">
+                      展現習性動作
+                    </button>
                     <button type="button" id="field-call-btn" class="call-btn" aria-pressed="false">
                       <span class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></span>
                       <span class="call-btn-label">播放鳥語音</span>

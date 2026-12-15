@@ -53,7 +53,29 @@
       gallery: loadJsonStorage(STORAGE_FIELD_GALLERY_KEY, []),
       rafId: null,
       imageCache: {},
-      lastDrawAt: 0
+      lastDrawAt: 0,
+      posX: 0.5,
+      posY: (DATA.birds[0].appearance && DATA.birds[0].appearance.baseY) || 0.5,
+      targetX: 0.5,
+      targetY: (DATA.birds[0].appearance && DATA.birds[0].appearance.baseY) || 0.5,
+      facing: 1,
+      mouseFollow: true,
+      isDragging: false,
+      dragMoved: false,
+      dragStartPxX: 0,
+      dragStartPxY: 0,
+      pointerInside: false,
+      pointerX: 0.5,
+      pointerY: 0.5,
+      lastPointerX: 0.5,
+      lastPointerY: 0.5,
+      lastPointerSpeed: 0,
+      manualMoveUntil: 0,
+      displayUntil: 0,
+      wingPhase: 0,
+      walkPhase: 0,
+      lastPhysicsAt: 0,
+      hoveringBird: false
     },
     activeBirdId: null,
     lastAtlasScrollY: 0
@@ -1781,6 +1803,21 @@
     return img;
   }
 
+  function clampNumber(val, min, max) {
+    return Math.max(min, Math.min(max, val));
+  }
+
+  function getBirdBaseY(bird) {
+    return bird && bird.appearance && typeof bird.appearance.baseY === 'number'
+      ? bird.appearance.baseY
+      : 0.54;
+  }
+
+  function isGroundedBird(bird) {
+    var loco = bird && bird.appearance ? bird.appearance.locomotion : 'fly';
+    return loco === 'wade_walk' || loco === 'waddle';
+  }
+
   function selectFieldBird(birdId, matchNative) {
     var bird = getBirdById(birdId) || DATA.birds[0];
     if (!bird) return;
@@ -1792,6 +1829,15 @@
     state.field.foodDrop = null;
     state.field.lastFedFoodId = null;
     state.field.trust = 50;
+    state.field.posX = 0.5;
+    state.field.posY = getBirdBaseY(bird);
+    state.field.targetX = 0.5;
+    state.field.targetY = state.field.posY;
+    state.field.facing = 1;
+    state.field.isDragging = false;
+    state.field.hoveringBird = false;
+    state.field.manualMoveUntil = 0;
+    state.field.displayUntil = 0;
 
     var evalRes = evaluateFieldEcology(
       bird,
@@ -1818,6 +1864,7 @@
     }
     state.field.weather = bird.ecology.preferredWeather[0] || 'clear';
     state.field.trust = Math.max(state.field.trust, 62);
+    state.field.displayUntil = Date.now() + 2600;
     state.field.logMessage =
       '已為「' +
       bird.nameZh +
@@ -1827,7 +1874,9 @@
       getTimeLabel(state.field.timeOfDay) +
       '・' +
       getWeatherLabel(state.field.weather) +
-      '），請投餵相符食源吸引靠近！';
+      '），現在牠正在' +
+      (bird.appearance ? bird.appearance.habitAction : '自在活動') +
+      '！';
     renderFieldStudioControls();
   }
 
@@ -1844,6 +1893,11 @@
       state.field.weather
     );
     var foodFits = bird.ecology.preferredFoods.indexOf(foodId) !== -1;
+    var dropX = clampNumber(
+      state.field.posX + state.field.facing * 0.14,
+      0.26,
+      0.74
+    );
 
     if (!foodFits) {
       state.field.feedingSuccessAt = 0;
@@ -1852,6 +1906,7 @@
         foodId: foodId,
         label: feedItem.label,
         droppedAt: Date.now(),
+        x: dropX,
         accepted: false
       };
       state.field.logMessage =
@@ -1870,6 +1925,7 @@
         foodId: foodId,
         label: feedItem.label,
         droppedAt: Date.now(),
+        x: dropX,
         accepted: false
       };
       state.field.logMessage =
@@ -1885,12 +1941,18 @@
       var isPrimary = bird.ecology.preferredFoods[0] === foodId;
       state.field.trust = Math.min(100, state.field.trust + (isPrimary ? 22 : 14));
       state.field.feedingSuccessAt = Date.now();
+      state.field.displayUntil = Date.now() + 5500;
       state.field.foodDrop = {
         foodId: foodId,
         label: feedItem.label,
         droppedAt: Date.now(),
+        x: dropX,
         accepted: true
       };
+      state.field.targetX = clampNumber(dropX - state.field.facing * 0.06, 0.14, 0.86);
+      state.field.targetY = isGroundedBird(bird)
+        ? clampNumber(getBirdBaseY(bird), 0.64, 0.78)
+        : 0.68;
       state.field.logMessage =
         '投餵成功：' +
         bird.nameZh +
@@ -1903,6 +1965,48 @@
     }
 
     renderFieldStudioControls();
+  }
+
+  function triggerFieldHabitAction() {
+    var bird = getBirdById(state.field.birdId);
+    if (!bird) return;
+    var app = bird.appearance || {};
+    var loco = app.locomotion || 'fly';
+    state.field.displayUntil = Date.now() + 5000;
+    state.field.manualMoveUntil = Date.now() + 2600;
+    if (loco === 'fly' || loco === 'soar') {
+      state.field.targetX = clampNumber(
+        state.field.posX + state.field.facing * 0.14,
+        0.18,
+        0.82
+      );
+      state.field.targetY = clampNumber(getBirdBaseY(bird) - 0.1, 0.2, 0.56);
+    } else {
+      state.field.targetX = clampNumber(
+        state.field.posX + state.field.facing * 0.12,
+        0.18,
+        0.82
+      );
+      state.field.targetY = clampNumber(getBirdBaseY(bird), 0.62, 0.78);
+    }
+    state.field.logMessage =
+      '習性觀察：「' +
+      bird.nameZh +
+      '」正在' +
+      (app.habitAction || '展現獨特的生態姿態') +
+      '！';
+    updateFieldStatusBar();
+  }
+
+  function syncFieldFollowButton() {
+    if (!els.fieldFollowToggleBtn) return;
+    els.fieldFollowToggleBtn.setAttribute(
+      'aria-pressed',
+      state.field.mouseFollow ? 'true' : 'false'
+    );
+    els.fieldFollowToggleBtn.textContent = state.field.mouseFollow
+      ? '滑鼠跟隨：開啟'
+      : '滑鼠跟隨：關閉';
   }
 
   function renderFieldStudioControls() {
@@ -2244,6 +2348,885 @@
     ctx2d.stroke();
   }
 
+  function updateFieldBirdPhysics(bird, evalRes, now) {
+    var dt = state.field.lastPhysicsAt > 0 ? (now - state.field.lastPhysicsAt) / 1000 : 0.016;
+    dt = clampNumber(dt, 0.004, 0.05);
+    state.field.lastPhysicsAt = now;
+
+    var app = bird.appearance || {};
+    var loco = app.locomotion || 'fly';
+    var grounded = loco === 'wade_walk' || loco === 'waddle';
+    var baseY = getBirdBaseY(bird);
+    var tSec = now * 0.001;
+    var nowEpoch = Date.now();
+    var isFeeding = evalRes.mood === 'feeding';
+    var isDisplaying = nowEpoch < state.field.displayUntil;
+    var foodDrop = state.field.foodDrop;
+    var hasActiveAcceptedFood =
+      foodDrop && foodDrop.accepted && nowEpoch - foodDrop.droppedAt < 7500;
+
+    var goalX = state.field.targetX;
+    var goalY = state.field.targetY;
+    var followRate = 3.4;
+
+    if (state.field.isDragging) {
+      goalX = clampNumber(state.field.pointerX, 0.08, 0.92);
+      goalY = clampNumber(state.field.pointerY, 0.14, 0.84);
+      followRate = 18;
+    } else if (hasActiveAcceptedFood && evalRes.envScore >= 55) {
+      var foodX = typeof foodDrop.x === 'number' ? foodDrop.x : 0.5;
+      var sideSign = state.field.posX <= foodX ? -1 : 1;
+      goalX = clampNumber(foodX + sideSign * 0.07, 0.12, 0.88);
+      goalY = grounded ? clampNumber(baseY + 0.03, 0.65, 0.79) : 0.68;
+      followRate = 4.2;
+      state.field.facing = foodX >= state.field.posX ? 1 : -1;
+    } else if (nowEpoch < state.field.manualMoveUntil) {
+      goalX = clampNumber(state.field.targetX, 0.1, 0.9);
+      goalY = grounded
+        ? clampNumber(state.field.targetY, 0.58, 0.81)
+        : clampNumber(state.field.targetY, 0.16, 0.76);
+      followRate = 4.5;
+    } else if (state.field.pointerInside && state.field.mouseFollow) {
+      var px = clampNumber(state.field.pointerX, 0.08, 0.92);
+      var py = clampNumber(state.field.pointerY, 0.14, 0.82);
+
+      if (evalRes.mood === 'hidden') {
+        goalX = px > 0.5 ? 0.16 : 0.84;
+        goalY = grounded ? 0.66 : 0.28;
+        followRate = 2.4;
+      } else if (evalRes.mood === 'cautious') {
+        var dxP = px - state.field.posX;
+        state.field.facing = dxP >= 0 ? 1 : -1;
+        if (state.field.lastPointerSpeed > 0.045) {
+          goalX = clampNumber(state.field.posX - state.field.facing * 0.12, 0.14, 0.86);
+        } else {
+          goalX = clampNumber(px - state.field.facing * 0.18, 0.12, 0.88);
+        }
+        goalY = grounded ? clampNumber(baseY, 0.6, 0.78) : clampNumber(py * 0.6 + baseY * 0.4, 0.2, 0.68);
+        followRate = 2.6;
+      } else {
+        var gapX = state.field.posX <= px ? -0.055 : 0.055;
+        goalX = clampNumber(px + gapX, 0.1, 0.9);
+        if (grounded) {
+          goalY = clampNumber(Math.max(0.6, py * 0.42 + baseY * 0.58), 0.6, 0.81);
+        } else {
+          goalY = clampNumber(py, 0.16, 0.74);
+        }
+        followRate = loco === 'fly' ? 4.4 : 3.2;
+      }
+    } else {
+      // Natural autonomous habitat behavior when pointer is outside or follow disabled
+      if (evalRes.mood === 'hidden') {
+        goalX = 0.82;
+        goalY = grounded ? 0.65 : 0.28;
+        followRate = 2.0;
+      } else if (loco === 'soar') {
+        goalX = 0.5 + Math.sin(tSec * 0.42) * 0.24;
+        goalY = baseY + Math.sin(tSec * 0.84) * 0.07;
+        followRate = 2.2;
+      } else if (loco === 'fly') {
+        goalX = 0.5 + Math.sin(tSec * 0.68) * 0.17;
+        goalY = baseY + Math.cos(tSec * 1.15) * 0.06;
+        followRate = 2.6;
+      } else {
+        // Gentle foraging patrol on shore/savanna/ice
+        goalX = 0.5 + Math.sin(tSec * 0.34) * 0.14;
+        goalY = clampNumber(baseY + Math.sin(tSec * 0.7) * 0.015, 0.62, 0.78);
+        followRate = 1.8;
+      }
+    }
+
+    var stepFactor = 1 - Math.exp(-followRate * dt);
+    var prevX = state.field.posX;
+    var prevY = state.field.posY;
+    state.field.posX += (goalX - state.field.posX) * stepFactor;
+    state.field.posY += (goalY - state.field.posY) * stepFactor;
+
+    var vx = (state.field.posX - prevX) / dt;
+    var vy = (state.field.posY - prevY) / dt;
+    var speed = Math.hypot(vx, vy);
+
+    if (Math.abs(vx) > 0.018) {
+      state.field.facing = vx > 0 ? 1 : -1;
+    } else if (state.field.pointerInside && state.field.mouseFollow && !state.field.isDragging && evalRes.mood !== 'hidden') {
+      var lookDx = state.field.pointerX - state.field.posX;
+      if (Math.abs(lookDx) > 0.04) {
+        state.field.facing = lookDx > 0 ? 1 : -1;
+      }
+    }
+
+    var flapSpeed = 3.0;
+    if (loco === 'fly') {
+      flapSpeed = 10.5 + Math.min(8, speed * 24);
+    } else if (loco === 'soar') {
+      flapSpeed = speed > 0.14 ? 5.8 : 2.2;
+    } else if (state.field.isDragging || isDisplaying) {
+      flapSpeed = 7.4;
+    } else if (isFeeding) {
+      flapSpeed = 4.6;
+    }
+    if (state.field.weather === 'rain') {
+      flapSpeed *= 1.15;
+    }
+    state.field.wingPhase += dt * flapSpeed;
+
+    if (grounded) {
+      var strideSpeed = speed * 26 + (isDisplaying ? 4.8 : 0);
+      state.field.walkPhase += dt * strideSpeed;
+    } else {
+      state.field.walkPhase += dt * 1.5;
+    }
+
+    state.field.lastPointerSpeed *= 0.84;
+  }
+
+  function drawAnimatedBird(ctx2d, bird, evalRes, bx, by, birdScale, tSec, timeOfDay) {
+    var app = bird.appearance || {};
+    var bodyType = app.bodyType || 'percher';
+    var loco = app.locomotion || 'fly';
+    var tailStyle = app.tailStyle || 'short';
+    var crest = app.crest || 'none';
+    var primary = app.primary || '#1d4ed8';
+    var secondary = app.secondary || '#111827';
+    var belly = app.belly || '#f5efe6';
+    var accent = app.accent || '#dc2626';
+    var beakColor = app.beak || '#44403c';
+    var legColor = app.legs || '#44403c';
+
+    var nowEpoch = Date.now();
+    var isFeeding = evalRes.mood === 'feeding';
+    var isHidden = evalRes.mood === 'hidden';
+    var isDisplaying = isFeeding || nowEpoch < state.field.displayUntil;
+    var wingWave = Math.sin(state.field.wingPhase);
+    var walkStride = Math.sin(state.field.walkPhase);
+    var facing = state.field.facing >= 0 ? 1 : -1;
+    var grounded = loco === 'wade_walk' || loco === 'waddle';
+
+    // Body tilt & bob according to habit
+    var bodyTilt = 0;
+    var bobY = 0;
+    if (loco === 'waddle') {
+      bodyTilt = walkStride * 0.1;
+      bobY = Math.abs(walkStride) * 2.4;
+    } else if (loco === 'wade_walk') {
+      bobY = isFeeding ? Math.abs(Math.sin(tSec * 4.5)) * 4.5 : Math.abs(walkStride) * 1.8;
+      if (isFeeding) bodyTilt = 0.28 * Math.max(0, Math.sin(tSec * 4.5));
+    } else if (loco === 'soar') {
+      bodyTilt = -0.06 + Math.sin(tSec * 1.3) * 0.1;
+      bobY = Math.sin(tSec * 1.8) * 3.5;
+    } else {
+      bodyTilt = -0.08 + wingWave * 0.05;
+      bobY = -wingWave * 2.2;
+    }
+
+    if (isHidden) {
+      bobY += 4;
+      bodyTilt += 0.15;
+    }
+
+    ctx2d.save();
+    ctx2d.translate(bx, by + bobY);
+    ctx2d.globalAlpha = isHidden ? 0.56 : evalRes.mood === 'cautious' ? 0.88 : 0.99;
+
+    // Ground or water contact shadow
+    if (grounded || by > 240) {
+      ctx2d.save();
+      ctx2d.fillStyle = timeOfDay === 'night' ? 'rgba(6, 10, 14, 0.42)' : 'rgba(24, 21, 18, 0.22)';
+      var shadowY = grounded ? 42 * birdScale : 54 * birdScale;
+      var shadowW = (bodyType === 'peafowl' && isDisplaying ? 44 : 28) * birdScale;
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, shadowY, shadowW, 6.5 * birdScale, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.restore();
+    }
+
+    ctx2d.scale(facing * birdScale, birdScale);
+    ctx2d.rotate(bodyTilt);
+
+    // Subtle atmospheric lighting overlay helper
+    function applyPlumageLighting(alphaScale) {
+      if (timeOfDay === 'night') {
+        ctx2d.fillStyle = 'rgba(14, 26, 42, ' + 0.34 * alphaScale + ')';
+      } else if (timeOfDay === 'dusk') {
+        ctx2d.fillStyle = 'rgba(180, 92, 54, ' + 0.14 * alphaScale + ')';
+      } else if (timeOfDay === 'dawn') {
+        ctx2d.fillStyle = 'rgba(242, 200, 145, ' + 0.12 * alphaScale + ')';
+      }
+    }
+
+    // 1. TAIL FEATHERS (drawn behind torso)
+    ctx2d.save();
+    if (tailStyle === 'peacock_train') {
+      if (isDisplaying) {
+        // Grand fanned ocelli peacock train
+        var fanCount = 11;
+        for (var p = 0; p < fanCount; p++) {
+          var ang = -Math.PI * 0.92 + (p / (fanCount - 1)) * Math.PI * 0.95;
+          var len = 64 + (p % 2) * 6;
+          var fx = -10 + Math.cos(ang) * len;
+          var fy = -4 + Math.sin(ang) * len;
+          ctx2d.strokeStyle = secondary;
+          ctx2d.lineWidth = 5.5;
+          ctx2d.lineCap = 'round';
+          ctx2d.beginPath();
+          ctx2d.moveTo(-10, -2);
+          ctx2d.lineTo(fx, fy);
+          ctx2d.stroke();
+
+          // Iridescent eyespot (ocellus)
+          ctx2d.fillStyle = accent;
+          ctx2d.beginPath();
+          ctx2d.ellipse(fx, fy, 6.2, 5.2, ang, 0, Math.PI * 2);
+          ctx2d.fill();
+          ctx2d.fillStyle = primary;
+          ctx2d.beginPath();
+          ctx2d.arc(fx, fy, 3.1, 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+      } else {
+        // Long trailing train
+        ctx2d.fillStyle = secondary;
+        ctx2d.beginPath();
+        ctx2d.moveTo(-12, 2);
+        ctx2d.quadraticCurveTo(-52, 10, -76, 28);
+        ctx2d.quadraticCurveTo(-50, 26, -12, 10);
+        ctx2d.closePath();
+        ctx2d.fill();
+        ctx2d.fillStyle = accent;
+        [-42, -56, -68].forEach(function (ox, idx) {
+          ctx2d.beginPath();
+          ctx2d.arc(ox, 13 + idx * 5, 2.8, 0, Math.PI * 2);
+          ctx2d.fill();
+        });
+      }
+    } else if (tailStyle === 'lyre') {
+      if (isDisplaying) {
+        // Raised twin S-curved lyrebird harp tail
+        ctx2d.strokeStyle = primary;
+        ctx2d.lineWidth = 4.5;
+        ctx2d.beginPath();
+        ctx2d.moveTo(-12, -2);
+        ctx2d.bezierCurveTo(-48, -28, -50, -64, -22, -74);
+        ctx2d.stroke();
+        ctx2d.beginPath();
+        ctx2d.moveTo(-10, 0);
+        ctx2d.bezierCurveTo(-36, -34, -32, -62, -6, -70);
+        ctx2d.stroke();
+        // Delicate silver harp filaments
+        ctx2d.strokeStyle = accent;
+        ctx2d.lineWidth = 1.4;
+        for (var lf = 0; lf < 6; lf++) {
+          ctx2d.beginPath();
+          ctx2d.moveTo(-12, -6);
+          ctx2d.quadraticCurveTo(-28 - lf * 2, -32 - lf * 5, -16 - lf * 2, -56 - lf * 2);
+          ctx2d.stroke();
+        }
+      } else {
+        ctx2d.fillStyle = secondary;
+        ctx2d.beginPath();
+        ctx2d.moveTo(-14, 2);
+        ctx2d.lineTo(-54, 14);
+        ctx2d.lineTo(-52, 20);
+        ctx2d.lineTo(-14, 8);
+        ctx2d.closePath();
+        ctx2d.fill();
+      }
+    } else if (tailStyle === 'quetzal_ribbons') {
+      var wave1 = Math.sin(tSec * 3.1) * 9;
+      var wave2 = Math.cos(tSec * 2.7) * 9;
+      ctx2d.strokeStyle = primary;
+      ctx2d.lineWidth = 4;
+      ctx2d.lineCap = 'round';
+      ctx2d.beginPath();
+      ctx2d.moveTo(-14, 6);
+      ctx2d.bezierCurveTo(-36, 20 + wave1, -60, 32 - wave2, -84, 42 + wave1 * 0.7);
+      ctx2d.stroke();
+      ctx2d.strokeStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-13, 8);
+      ctx2d.bezierCurveTo(-32, 26 + wave2, -55, 38 + wave1, -76, 52 + wave2 * 0.7);
+      ctx2d.stroke();
+    } else if (tailStyle === 'magpie_long' || tailStyle === 'macaw_long') {
+      var tailWag = Math.sin(tSec * 2.8) * 4;
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-14, 0);
+      ctx2d.lineTo(-72, 8 + tailWag);
+      ctx2d.lineTo(-68, 15 + tailWag);
+      ctx2d.lineTo(-14, 8);
+      ctx2d.closePath();
+      ctx2d.fill();
+      if (tailStyle === 'magpie_long') {
+        ctx2d.fillStyle = '#f8fafc';
+        ctx2d.beginPath();
+        ctx2d.arc(-68, 11.5 + tailWag, 3.6, 0, Math.PI * 2);
+        ctx2d.fill();
+      } else {
+        ctx2d.fillStyle = secondary;
+        ctx2d.fillRect(-52, 8 + tailWag * 0.6, 16, 4);
+      }
+    } else if (tailStyle === 'forked') {
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-14, 0);
+      ctx2d.lineTo(-48, -6);
+      ctx2d.lineTo(-34, 4);
+      ctx2d.lineTo(-48, 14);
+      ctx2d.lineTo(-14, 7);
+      ctx2d.closePath();
+      ctx2d.fill();
+    } else if (tailStyle === 'white_fan') {
+      ctx2d.fillStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-16, -2);
+      ctx2d.lineTo(-48, -11);
+      ctx2d.quadraticCurveTo(-54, 4, -47, 16);
+      ctx2d.lineTo(-16, 9);
+      ctx2d.closePath();
+      ctx2d.fill();
+    } else if (tailStyle === 'long_plumes') {
+      ctx2d.fillStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-16, 2);
+      ctx2d.lineTo(-56, 12);
+      ctx2d.lineTo(-52, 17);
+      ctx2d.lineTo(-16, 8);
+      ctx2d.closePath();
+      ctx2d.fill();
+    } else if (tailStyle === 'plume') {
+      ctx2d.fillStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(-22, 0, 12, 8, -0.25, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (tailStyle === 'short_fan' || tailStyle === 'short') {
+      ctx2d.fillStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-14, 0);
+      ctx2d.lineTo(-32, 4);
+      ctx2d.lineTo(-30, 11);
+      ctx2d.lineTo(-14, 7);
+      ctx2d.closePath();
+      ctx2d.fill();
+    }
+    ctx2d.restore();
+
+    // 2. BACK WING (extended during flight, soaring, dragging, or display)
+    var wingOut =
+      loco === 'fly' || loco === 'soar' || state.field.isDragging || isDisplaying;
+    if (wingOut && bodyType !== 'penguin' && bodyType !== 'cassowary') {
+      var backWingLift = loco === 'soar' ? -24 + wingWave * 6 : -28 + wingWave * 18;
+      var wingSpanBack = bodyType === 'albatross' ? -56 : bodyType === 'raptor' ? -44 : -34;
+      ctx2d.save();
+      ctx2d.fillStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-2, -6);
+      ctx2d.quadraticCurveTo(wingSpanBack * 0.5, backWingLift - 12, wingSpanBack, backWingLift);
+      ctx2d.quadraticCurveTo(-12, -2, -2, 2);
+      ctx2d.closePath();
+      ctx2d.fill();
+      ctx2d.restore();
+    }
+
+    // 3. LEGS & FEET
+    ctx2d.save();
+    ctx2d.strokeStyle = legColor;
+    ctx2d.fillStyle = legColor;
+    ctx2d.lineCap = 'round';
+    ctx2d.lineJoin = 'round';
+
+    if (loco === 'fly' || loco === 'soar') {
+      // Tucked legs neatly behind body in flight
+      ctx2d.lineWidth = 2.5;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-8, 12);
+      ctx2d.lineTo(-22, 16);
+      ctx2d.stroke();
+    } else if (
+      bodyType === 'crane' ||
+      bodyType === 'shoebill' ||
+      bodyType === 'secretary' ||
+      bodyType === 'cassowary'
+    ) {
+      var legLen = bodyType === 'cassowary' ? 28 : 34;
+      var stepA = walkStride * 8;
+      var stepB = -walkStride * 8;
+      ctx2d.lineWidth = bodyType === 'cassowary' ? 4.2 : 2.8;
+
+      // Back leg
+      ctx2d.beginPath();
+      ctx2d.moveTo(-4, 12);
+      ctx2d.lineTo(-6 + stepB * 0.4, 12 + legLen * 0.5);
+      ctx2d.lineTo(-4 + stepB, 12 + legLen);
+      ctx2d.lineTo(3 + stepB, 12 + legLen);
+      ctx2d.stroke();
+
+      // Front leg
+      ctx2d.beginPath();
+      ctx2d.moveTo(4, 12);
+      ctx2d.lineTo(2 + stepA * 0.4, 12 + legLen * 0.5);
+      ctx2d.lineTo(5 + stepA, 12 + legLen);
+      ctx2d.lineTo(12 + stepA, 12 + legLen);
+      ctx2d.stroke();
+    } else if (bodyType === 'penguin') {
+      // Short webbed feet beneath upright body
+      ctx2d.lineWidth = 4;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-6, 30);
+      ctx2d.lineTo(-10 + walkStride * 4, 37);
+      ctx2d.lineTo(-1 + walkStride * 4, 37);
+      ctx2d.moveTo(6, 30);
+      ctx2d.lineTo(4 - walkStride * 4, 37);
+      ctx2d.lineTo(14 - walkStride * 4, 37);
+      ctx2d.stroke();
+    } else {
+      // Grounded percher / peafowl / kakapo / lyrebird legs
+      ctx2d.lineWidth = 2.6;
+      ctx2d.beginPath();
+      ctx2d.moveTo(-4, 13);
+      ctx2d.lineTo(-5 + walkStride * 5, 32);
+      ctx2d.lineTo(2 + walkStride * 5, 32);
+      ctx2d.moveTo(4, 13);
+      ctx2d.lineTo(3 - walkStride * 5, 32);
+      ctx2d.lineTo(10 - walkStride * 5, 32);
+      ctx2d.stroke();
+    }
+    ctx2d.restore();
+
+    // 4. TORSO, NECK & HEAD SILHOUETTE BY BODY TYPE
+    var headX = 20;
+    var headY = -12;
+    var headR = 10.5;
+    var beakOpen = isFeeding || isDisplaying ? Math.abs(Math.sin(tSec * 5.2)) * 2.5 : 0;
+
+    if (bodyType === 'penguin') {
+      // Upright Emperor Penguin silhouette
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, 6, 15, 27, 0.06, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // White front belly
+      ctx2d.fillStyle = belly;
+      ctx2d.beginPath();
+      ctx2d.ellipse(5, 8, 10, 22, 0.04, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Golden ear/neck patch
+      ctx2d.fillStyle = accent;
+      ctx2d.beginPath();
+      ctx2d.ellipse(6, -12, 5.5, 7, 0.2, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      headX = 4;
+      headY = -23;
+      headR = 10.5;
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Flipper wing
+      ctx2d.fillStyle = primary;
+      ctx2d.save();
+      ctx2d.translate(-2, -4);
+      ctx2d.rotate(0.28 + walkStride * 0.22);
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, 12, 4.5, 16, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.restore();
+    } else if (bodyType === 'crane' || bodyType === 'secretary') {
+      // Torso
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(0, 4, 21, 12, -0.08, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Graceful S-curved neck
+      var nodX = isFeeding ? 8 : 0;
+      var nodY = isFeeding ? 14 : 0;
+      headX = 18 + nodX;
+      headY = -26 + nodY;
+      headR = 7.8;
+
+      ctx2d.strokeStyle = bodyType === 'crane' ? secondary : primary;
+      ctx2d.lineWidth = 7.5;
+      ctx2d.lineCap = 'round';
+      ctx2d.beginPath();
+      ctx2d.moveTo(12, 2);
+      ctx2d.quadraticCurveTo(22, -10, headX, headY + 2);
+      ctx2d.stroke();
+
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      if (bodyType === 'secretary') {
+        // Reddish bare facial patch
+        ctx2d.fillStyle = accent;
+        ctx2d.beginPath();
+        ctx2d.ellipse(headX + 3, headY, 4.5, 3.2, 0, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    } else if (bodyType === 'shoebill') {
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(-2, 4, 20, 14, -0.25, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Thick neck + large broad head
+      headX = 15;
+      headY = -18 + (isFeeding ? 12 : 0);
+      headR = 11.5;
+      ctx2d.strokeStyle = primary;
+      ctx2d.lineWidth = 12;
+      ctx2d.lineCap = 'round';
+      ctx2d.beginPath();
+      ctx2d.moveTo(8, 0);
+      ctx2d.lineTo(headX, headY + 4);
+      ctx2d.stroke();
+
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (bodyType === 'cassowary') {
+      // Shaggy black body
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(-2, 4, 24, 17, -0.08, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Brilliant cobalt-blue neck
+      headX = 20;
+      headY = -20;
+      headR = 9;
+      ctx2d.strokeStyle = secondary;
+      ctx2d.lineWidth = 10;
+      ctx2d.lineCap = 'round';
+      ctx2d.beginPath();
+      ctx2d.moveTo(14, 0);
+      ctx2d.quadraticCurveTo(21, -8, headX, headY + 2);
+      ctx2d.stroke();
+
+      ctx2d.fillStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Scarlet neck wattles
+      ctx2d.fillStyle = accent;
+      ctx2d.beginPath();
+      ctx2d.ellipse(22, -6, 3.2, 6.5, 0.2, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (bodyType === 'peafowl') {
+      ctx2d.fillStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(-2, 5, 21, 13, -0.1, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      headX = 18;
+      headY = -22 + (isFeeding ? 10 : 0);
+      headR = 7.8;
+      ctx2d.strokeStyle = primary;
+      ctx2d.lineWidth = 8.5;
+      ctx2d.lineCap = 'round';
+      ctx2d.beginPath();
+      ctx2d.moveTo(11, 2);
+      ctx2d.quadraticCurveTo(20, -9, headX, headY + 2);
+      ctx2d.stroke();
+
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (bodyType === 'owl') {
+      // Rounded Barn Owl torso + speckled breast
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(-2, 4, 21, 14, -0.18, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.fillStyle = belly;
+      ctx2d.beginPath();
+      ctx2d.ellipse(2, 7, 16, 10, -0.18, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      headX = 15;
+      headY = -12;
+      headR = 13;
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (bodyType === 'kakapo') {
+      // Plump mossy green Kakapo silhouette
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(-2, 5, 22, 16, -0.22, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.fillStyle = belly;
+      ctx2d.beginPath();
+      ctx2d.ellipse(3, 8, 15, 11, -0.2, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      headX = 16;
+      headY = -11;
+      headR = 12;
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else {
+      // Streamlined general torso (raptor, albatross, petrel, parrot, quetzal, kingfisher, puffin, percher, lyrebird)
+      ctx2d.fillStyle = primary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(-2, 3, 22, 12.5, -0.1, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Belly plumage contrast
+      ctx2d.fillStyle = belly;
+      ctx2d.beginPath();
+      ctx2d.ellipse(2, 7.5, 16, 8, -0.08, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Head
+      headX = bodyType === 'albatross' ? 22 : 17;
+      headY = -8;
+      headR = bodyType === 'puffin' || bodyType === 'parrot' || bodyType === 'kingfisher' ? 10.8 : 9.6;
+
+      var headFill = primary;
+      if (crest === 'white_head') headFill = secondary;
+      else if (bird.id === 'taiwan-blue-magpie') headFill = secondary;
+      else if (bodyType === 'puffin') headFill = primary;
+
+      ctx2d.fillStyle = headFill;
+      ctx2d.beginPath();
+      ctx2d.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      if (bodyType === 'puffin') {
+        // White puffin cheek mask
+        ctx2d.fillStyle = secondary;
+        ctx2d.beginPath();
+        ctx2d.ellipse(headX + 2, headY + 1, 7.5, 7, 0, 0, Math.PI * 2);
+        ctx2d.fill();
+      } else if (bodyType === 'kingfisher') {
+        // Orange ear patch
+        ctx2d.fillStyle = belly;
+        ctx2d.beginPath();
+        ctx2d.ellipse(headX - 1, headY + 3, 5, 3.6, 0, 0, Math.PI * 2);
+        ctx2d.fill();
+      } else if (bodyType === 'parrot') {
+        // Bare cream macaw cheek patch
+        ctx2d.fillStyle = '#fbf9f5';
+        ctx2d.beginPath();
+        ctx2d.ellipse(headX + 2.5, headY + 0.5, 6, 4.4, 0, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    }
+
+    // 5. CRESTS & FACIAL MASKS
+    ctx2d.save();
+    if (crest === 'red_crown') {
+      ctx2d.fillStyle = accent;
+      ctx2d.beginPath();
+      ctx2d.ellipse(headX - 1, headY - headR + 1.5, 5, 2.6, -0.1, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (crest === 'fan_crest') {
+      ctx2d.strokeStyle = primary;
+      ctx2d.lineWidth = 1.4;
+      [-4, 0, 4].forEach(function (dx) {
+        ctx2d.beginPath();
+        ctx2d.moveTo(headX - 1, headY - headR + 1);
+        ctx2d.lineTo(headX - 2 + dx, headY - headR - 9);
+        ctx2d.stroke();
+        ctx2d.fillStyle = accent;
+        ctx2d.beginPath();
+        ctx2d.arc(headX - 2 + dx, headY - headR - 9, 1.8, 0, Math.PI * 2);
+        ctx2d.fill();
+      });
+    } else if (crest === 'heart_face') {
+      ctx2d.fillStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.ellipse(headX + 3, headY + 1, 8.5, 9.5, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.strokeStyle = accent;
+      ctx2d.lineWidth = 1.4;
+      ctx2d.stroke();
+    } else if (crest === 'owl_disc') {
+      ctx2d.fillStyle = accent;
+      ctx2d.beginPath();
+      ctx2d.ellipse(headX + 3, headY + 1, 7.5, 8.2, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (crest === 'fuzzy_crest') {
+      ctx2d.fillStyle = primary;
+      for (var fc = 0; fc < 5; fc++) {
+        ctx2d.beginPath();
+        ctx2d.arc(headX - 4 + fc * 2.5, headY - headR + 1, 3.2, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    } else if (crest === 'tuft') {
+      ctx2d.fillStyle = secondary;
+      ctx2d.beginPath();
+      ctx2d.moveTo(headX - 8, headY - 5);
+      ctx2d.lineTo(headX - 17, headY - 11);
+      ctx2d.lineTo(headX - 10, headY - 1);
+      ctx2d.closePath();
+      ctx2d.fill();
+    } else if (crest === 'quill_crest') {
+      ctx2d.strokeStyle = secondary;
+      ctx2d.lineWidth = 2.2;
+      for (var qc = 0; qc < 4; qc++) {
+        ctx2d.beginPath();
+        ctx2d.moveTo(headX - 5, headY - 3);
+        ctx2d.lineTo(headX - 16 - qc * 2, headY - 6 + qc * 3.2);
+        ctx2d.stroke();
+      }
+    } else if (crest === 'casque') {
+      // Cassowary horn casque helmet
+      ctx2d.fillStyle = '#3f3f46';
+      ctx2d.beginPath();
+      ctx2d.moveTo(headX - 5, headY - 6);
+      ctx2d.quadraticCurveTo(headX + 2, headY - 24, headX + 8, headY - 5);
+      ctx2d.closePath();
+      ctx2d.fill();
+    }
+    ctx2d.restore();
+
+    // 6. BEAK (species-authentic geometry)
+    ctx2d.save();
+    ctx2d.fillStyle = beakColor;
+    var bx0 = headX + headR - 2;
+    var by0 = headY + 1;
+    if (bodyType === 'shoebill') {
+      // Huge broad shoe-shaped bill with terminal hook
+      ctx2d.beginPath();
+      ctx2d.moveTo(bx0 - 2, by0 - 6);
+      ctx2d.quadraticCurveTo(bx0 + 22, by0 - 7, bx0 + 24, by0 + 4);
+      ctx2d.lineTo(bx0 + 21, by0 + 9);
+      ctx2d.quadraticCurveTo(bx0 + 10, by0 + 9 + beakOpen, bx0 - 2, by0 + 5 + beakOpen);
+      ctx2d.closePath();
+      ctx2d.fill();
+    } else if (bodyType === 'puffin') {
+      // Tall triangular orange-banded puffin bill
+      ctx2d.fillStyle = accent;
+      ctx2d.beginPath();
+      ctx2d.moveTo(bx0 - 2, by0 - 6);
+      ctx2d.lineTo(bx0 + 15, by0 + 1);
+      ctx2d.lineTo(bx0 - 2, by0 + 7 + beakOpen);
+      ctx2d.closePath();
+      ctx2d.fill();
+      ctx2d.fillStyle = '#facc15';
+      ctx2d.fillRect(bx0 - 1, by0 - 4, 3.5, 9);
+    } else if (bodyType === 'kingfisher' || bodyType === 'crane' || bodyType === 'albatross') {
+      // Long sharp dagger/ocean bill
+      var bLen = bodyType === 'crane' ? 20 : bodyType === 'albatross' ? 21 : 19;
+      ctx2d.beginPath();
+      ctx2d.moveTo(bx0 - 1, by0 - 3.2);
+      ctx2d.lineTo(bx0 + bLen, by0);
+      ctx2d.lineTo(bx0 - 1, by0 + 3.2 + beakOpen);
+      ctx2d.closePath();
+      ctx2d.fill();
+    } else if (bodyType === 'raptor' || bodyType === 'owl' || bodyType === 'parrot' || bodyType === 'kakapo') {
+      // Strongly hooked beak
+      ctx2d.beginPath();
+      ctx2d.moveTo(bx0 - 2, by0 - 4.5);
+      ctx2d.quadraticCurveTo(bx0 + 12, by0 - 4, bx0 + 11, by0 + 6);
+      ctx2d.quadraticCurveTo(bx0 + 4, by0 + 2 + beakOpen, bx0 - 2, by0 + 4 + beakOpen);
+      ctx2d.closePath();
+      ctx2d.fill();
+    } else {
+      // Songbird / peafowl pointed bill
+      ctx2d.beginPath();
+      ctx2d.moveTo(bx0 - 1, by0 - 3);
+      ctx2d.lineTo(bx0 + 11, by0 + 0.5);
+      ctx2d.lineTo(bx0 - 1, by0 + 3.2 + beakOpen);
+      ctx2d.closePath();
+      ctx2d.fill();
+    }
+    ctx2d.restore();
+
+    // 7. EYE (with natural blink & nocturnal night-shine)
+    var isBlinking = (tSec * 1.1) % 4.4 > 4.24;
+    ctx2d.save();
+    var eyeX = headX + 3.2;
+    var eyeY = headY - 1.4;
+    if (isBlinking) {
+      ctx2d.strokeStyle = '#1c1917';
+      ctx2d.lineWidth = 1.6;
+      ctx2d.beginPath();
+      ctx2d.moveTo(eyeX - 2.4, eyeY);
+      ctx2d.lineTo(eyeX + 2.4, eyeY);
+      ctx2d.stroke();
+    } else {
+      ctx2d.fillStyle = timeOfDay === 'night' ? '#fde68a' : '#111827';
+      ctx2d.beginPath();
+      ctx2d.arc(eyeX, eyeY, bodyType === 'owl' ? 2.8 : 2.2, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.fillStyle = '#ffffff';
+      ctx2d.beginPath();
+      ctx2d.arc(eyeX + 0.7, eyeY - 0.7, 0.85, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+    ctx2d.restore();
+
+    // 8. FRONT WING (folded cleanly or dynamically flapping/soaring)
+    if (bodyType !== 'penguin' && bodyType !== 'cassowary') {
+      ctx2d.save();
+      if (wingOut) {
+        var frontLift = loco === 'soar' ? -10 - wingWave * 8 : -18 - wingWave * 22;
+        var spanLen =
+          bodyType === 'albatross' ? -58 : bodyType === 'raptor' ? -46 : bodyType === 'petrel' ? -42 : -32;
+        ctx2d.fillStyle = primary;
+        ctx2d.beginPath();
+        ctx2d.moveTo(4, -2);
+        ctx2d.quadraticCurveTo(spanLen * 0.45, frontLift - 12, spanLen, frontLift);
+        ctx2d.quadraticCurveTo(spanLen * 0.4, frontLift * 0.4 + 10, -10, 8);
+        ctx2d.closePath();
+        ctx2d.fill();
+
+        if (bodyType === 'parrot') {
+          ctx2d.fillStyle = accent;
+          ctx2d.beginPath();
+          ctx2d.ellipse(-10, frontLift * 0.35 + 2, 10, 4.5, -0.3, 0, Math.PI * 2);
+          ctx2d.fill();
+        } else {
+          ctx2d.fillStyle = secondary;
+          ctx2d.beginPath();
+          ctx2d.ellipse(spanLen * 0.72, frontLift * 0.78, 10, 4, -0.25, 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+      } else {
+        // Folded wing silhouette with feather accent
+        var flutter = isFeeding ? Math.sin(tSec * 9) * 0.14 : 0;
+        ctx2d.translate(-2, 2);
+        ctx2d.rotate(flutter);
+        ctx2d.fillStyle = secondary;
+        ctx2d.beginPath();
+        ctx2d.ellipse(-3, 0, 16, 7.5, -0.14, 0, Math.PI * 2);
+        ctx2d.fill();
+        if (bodyType === 'parrot' || bird.id === 'lilac-breasted-roller') {
+          ctx2d.fillStyle = accent;
+          ctx2d.beginPath();
+          ctx2d.ellipse(2, -1, 7, 3.2, -0.14, 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+      }
+      ctx2d.restore();
+    }
+
+    // Subtle atmospheric lighting pass across silhouette
+    if (timeOfDay === 'night' || timeOfDay === 'dusk' || timeOfDay === 'dawn') {
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = 'source-atop';
+      applyPlumageLighting(1);
+      ctx2d.fillRect(-100, -90, 170, 160);
+      ctx2d.restore();
+    }
+
+    ctx2d.restore();
+  }
+
   function renderFieldSceneToContext(ctx2d, width, height, now, forCapture) {
     var bird = getBirdById(state.field.birdId) || DATA.birds[0];
     var habitat = state.field.habitat;
@@ -2251,6 +3234,10 @@
     var weather = state.field.weather;
     var tSec = now * 0.001;
     var evalRes = evaluateFieldEcology(bird, habitat, timeOfDay, weather);
+
+    if (!forCapture) {
+      updateFieldBirdPhysics(bird, evalRes, now);
+    }
 
     // 1. Sky gradient by time of day
     var skyGrad = ctx2d.createLinearGradient(0, 0, 0, height * 0.76);
@@ -2318,19 +3305,19 @@
       ctx2d.fill();
     }
 
-    // 4. Dropped food marker (active for 7s)
+    // 4. Dropped food marker (active for 7.5s)
     var foodDrop = state.field.foodDrop;
     if (foodDrop && Date.now() - foodDrop.droppedAt < 7500) {
       var dropAge = (Date.now() - foodDrop.droppedAt) / 1000;
-      var fallT = Math.min(1, dropAge / 0.45);
-      var fx = width * 0.5;
-      var fy = height * (0.45 + 0.34 * fallT);
+      var fallT = Math.min(1, dropAge / 0.42);
+      var fx = width * (typeof foodDrop.x === 'number' ? foodDrop.x : 0.5);
+      var fy = height * (0.45 + 0.31 * fallT);
       ctx2d.save();
       ctx2d.fillStyle = foodDrop.accepted ? '#f4e8c1' : '#a8a29e';
       ctx2d.strokeStyle = foodDrop.accepted ? '#14532d' : '#57534e';
       ctx2d.lineWidth = 1.5;
       ctx2d.beginPath();
-      ctx2d.arc(fx, fy, 7, 0, Math.PI * 2);
+      ctx2d.arc(fx, fy, 6.5, 0, Math.PI * 2);
       ctx2d.fill();
       ctx2d.stroke();
       if (foodDrop.accepted) {
@@ -2342,86 +3329,21 @@
       ctx2d.restore();
     }
 
-    // 5. Bird Specimen Subject positioned by behavioral readiness
-    var targetRadius = height * 0.25;
-    var bx = width * 0.5;
-    var by = height * 0.5;
-    var birdAlpha = 0.96;
+    // 5. Animated Anatomical Bird Subject
+    var app = bird.appearance || {};
+    var moodSizeMult =
+      evalRes.mood === 'feeding'
+        ? 1.15
+        : evalRes.mood === 'present'
+        ? 1.02
+        : evalRes.mood === 'cautious'
+        ? 0.85
+        : 0.7;
+    var birdScale = (Math.min(width, height) / 360) * (app.scale || 1) * moodSizeMult;
+    var bx = clampNumber(state.field.posX, 0.08, 0.92) * width;
+    var by = clampNumber(state.field.posY, 0.14, 0.84) * height;
 
-    if (evalRes.mood === 'feeding') {
-      targetRadius = height * 0.29;
-      bx = width * 0.5;
-      by = height * 0.51 + Math.sin(tSec * 3.2) * 3.5;
-      birdAlpha = 1;
-    } else if (evalRes.mood === 'present') {
-      targetRadius = height * 0.24;
-      bx = width * 0.52 + Math.sin(tSec * 1.1) * 5;
-      by = height * 0.49 + Math.cos(tSec * 1.5) * 2.5;
-      birdAlpha = 0.96;
-    } else if (evalRes.mood === 'cautious') {
-      targetRadius = height * 0.17;
-      bx = width * 0.68 + Math.sin(tSec * 0.8) * 3;
-      by = height * 0.46;
-      birdAlpha = 0.84;
-    } else {
-      targetRadius = height * 0.125;
-      bx = width * 0.79;
-      by = height * 0.42;
-      birdAlpha = 0.5;
-    }
-
-    var img = getCachedBirdImage(bird);
-    ctx2d.save();
-    ctx2d.globalAlpha = birdAlpha;
-
-    // Soft outer halo ring integrating specimen plate into landscape
-    ctx2d.beginPath();
-    ctx2d.arc(bx, by, targetRadius + 4, 0, Math.PI * 2);
-    ctx2d.fillStyle = timeOfDay === 'night' ? 'rgba(15, 23, 30, 0.55)' : 'rgba(251, 249, 245, 0.35)';
-    ctx2d.fill();
-
-    ctx2d.beginPath();
-    ctx2d.arc(bx, by, targetRadius, 0, Math.PI * 2);
-    ctx2d.clip();
-
-    if (img && img.complete && img.naturalWidth > 0) {
-      var imgAspect = img.naturalWidth / img.naturalHeight;
-      var boxSize = targetRadius * 2;
-      var drawW = boxSize;
-      var drawH = boxSize;
-      if (imgAspect > 1) {
-        drawW = boxSize * imgAspect;
-      } else {
-        drawH = boxSize / imgAspect;
-      }
-      ctx2d.drawImage(img, bx - drawW / 2, by - drawH / 2, drawW, drawH);
-    } else {
-      ctx2d.fillStyle = '#e7e0d4';
-      ctx2d.fillRect(bx - targetRadius, by - targetRadius, targetRadius * 2, targetRadius * 2);
-    }
-
-    // Subtle atmospheric lighting tint over bird portrait
-    if (timeOfDay === 'night') {
-      ctx2d.fillStyle = 'rgba(15, 30, 48, 0.34)';
-      ctx2d.fillRect(bx - targetRadius, by - targetRadius, targetRadius * 2, targetRadius * 2);
-    } else if (timeOfDay === 'dusk') {
-      ctx2d.fillStyle = 'rgba(154, 72, 42, 0.16)';
-      ctx2d.fillRect(bx - targetRadius, by - targetRadius, targetRadius * 2, targetRadius * 2);
-    } else if (timeOfDay === 'dawn') {
-      ctx2d.fillStyle = 'rgba(232, 188, 138, 0.14)';
-      ctx2d.fillRect(bx - targetRadius, by - targetRadius, targetRadius * 2, targetRadius * 2);
-    }
-    ctx2d.restore();
-
-    // Crisp museum plate border around bird medallion
-    ctx2d.save();
-    ctx2d.globalAlpha = birdAlpha;
-    ctx2d.strokeStyle = evalRes.mood === 'feeding' ? '#f5efe6' : 'rgba(251, 249, 245, 0.72)';
-    ctx2d.lineWidth = evalRes.mood === 'feeding' ? 2.5 : 1.5;
-    ctx2d.beginPath();
-    ctx2d.arc(bx, by, targetRadius, 0, Math.PI * 2);
-    ctx2d.stroke();
-    ctx2d.restore();
+    drawAnimatedBird(ctx2d, bird, evalRes, bx, by, birdScale, tSec, timeOfDay);
 
     // 6. Foreground weather particles (rain or snow)
     if (weather === 'rain') {
@@ -2458,23 +3380,26 @@
         ctx2d.stroke();
       });
 
-      // Autofocus bracket around bird subject
-      var bPad = targetRadius + 10;
-      var bracketLen = 12;
-      ctx2d.strokeStyle =
-        evalRes.tone === 'ideal'
-          ? '#a7f3d0'
-          : evalRes.tone === 'cautious'
-          ? '#fde68a'
-          : 'rgba(255,255,255,0.45)';
-      ctx2d.lineWidth = 1.8;
+      // Autofocus bracket around animated bird subject
+      var bPadX = 52 * birdScale;
+      var bPadY = 44 * birdScale;
+      var bracketLen = 11;
+      ctx2d.strokeStyle = state.field.isDragging
+        ? '#f5efe6'
+        : state.field.hoveringBird
+        ? '#fde68a'
+        : evalRes.tone === 'ideal'
+        ? '#a7f3d0'
+        : evalRes.tone === 'cautious'
+        ? '#fde68a'
+        : 'rgba(255,255,255,0.45)';
+      ctx2d.lineWidth = state.field.isDragging || state.field.hoveringBird ? 2.2 : 1.7;
 
-      var left = bx - bPad;
-      var right = bx + bPad;
-      var top = by - bPad;
-      var bottom = by + bPad;
+      var left = bx - bPadX;
+      var right = bx + bPadX;
+      var top = by - bPadY;
+      var bottom = by + bPadY;
 
-      // Top-left, top-right, bottom-left, bottom-right brackets
       ctx2d.beginPath();
       ctx2d.moveTo(left, top + bracketLen);
       ctx2d.lineTo(left, top);
@@ -2493,7 +3418,15 @@
       ctx2d.lineTo(right, bottom - bracketLen);
       ctx2d.stroke();
 
-      // Viewfinder exposure readout bar
+      // Viewfinder exposure & mouse interaction readout bar
+      var afNote = state.field.isDragging
+        ? '自由拖曳定位'
+        : Date.now() < state.field.displayUntil
+        ? '習性動作展示中'
+        : state.field.pointerInside && state.field.mouseFollow
+        ? '滑鼠引導跟隨'
+        : evalRes.moodLabel;
+
       ctx2d.fillStyle = 'rgba(20, 18, 16, 0.56)';
       ctx2d.fillRect(0, height - 26, width, 26);
       ctx2d.fillStyle = '#f5f2eb';
@@ -2501,7 +3434,7 @@
       ctx2d.textAlign = 'left';
       ctx2d.fillText(evalRes.exposure, 12, height - 9);
       ctx2d.textAlign = 'right';
-      ctx2d.fillText('AF ' + evalRes.moodLabel, width - 12, height - 9);
+      ctx2d.fillText('AF ' + afNote, width - 12, height - 9);
     }
   }
 
@@ -2725,6 +3658,10 @@
     var firstBird = getBirdById(state.field.birdId) || DATA.birds[0];
     if (firstBird) {
       getCachedBirdImage(firstBird);
+      state.field.posX = 0.5;
+      state.field.posY = getBirdBaseY(firstBird);
+      state.field.targetX = 0.5;
+      state.field.targetY = state.field.posY;
       var evalRes = evaluateFieldEcology(
         firstBird,
         state.field.habitat,
@@ -2733,6 +3670,7 @@
       );
       state.field.logMessage = buildEnvGuidanceMessage(firstBird, evalRes);
     }
+    syncFieldFollowButton();
     renderFieldStudioControls();
     renderFieldGallery();
     startFieldLoop();
@@ -3264,6 +4202,130 @@
       });
     }
 
+    if (els.fieldFollowToggleBtn) {
+      els.fieldFollowToggleBtn.addEventListener('click', function () {
+        state.field.mouseFollow = !state.field.mouseFollow;
+        syncFieldFollowButton();
+      });
+    }
+
+    if (els.fieldHabitBtn) {
+      els.fieldHabitBtn.addEventListener('click', triggerFieldHabitAction);
+    }
+
+    if (els.fieldStageCanvas) {
+      var getCanvasNormCoords = function (clientX, clientY) {
+        var rect = els.fieldStageCanvas.getBoundingClientRect();
+        var nx = clampNumber((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+        var ny = clampNumber((clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+        return { x: nx, y: ny, rect: rect };
+      };
+
+      var isPointerOnBird = function (nx, ny, rect) {
+        var dxPx = (nx - state.field.posX) * rect.width;
+        var dyPx = (ny - state.field.posY) * rect.height;
+        var bird = getBirdById(state.field.birdId);
+        var scale = bird && bird.appearance ? bird.appearance.scale || 1 : 1;
+        var hitR = 54 * scale * (Math.min(rect.width, rect.height) / 360);
+        return Math.hypot(dxPx, dyPx) <= hitR;
+      };
+
+      els.fieldStageCanvas.addEventListener('pointermove', function (e) {
+        var coords = getCanvasNormCoords(e.clientX, e.clientY);
+        var moveDist = Math.hypot(
+          coords.x - state.field.lastPointerX,
+          coords.y - state.field.lastPointerY
+        );
+        state.field.lastPointerSpeed = Math.max(state.field.lastPointerSpeed * 0.6, moveDist);
+        state.field.lastPointerX = coords.x;
+        state.field.lastPointerY = coords.y;
+        state.field.pointerX = coords.x;
+        state.field.pointerY = coords.y;
+        state.field.pointerInside = true;
+
+        if (state.field.isDragging) {
+          if (
+            Math.hypot(e.clientX - state.field.dragStartPxX, e.clientY - state.field.dragStartPxY) > 5
+          ) {
+            state.field.dragMoved = true;
+          }
+          state.field.targetX = clampNumber(coords.x, 0.08, 0.92);
+          state.field.targetY = clampNumber(coords.y, 0.14, 0.84);
+        } else {
+          var overBird = isPointerOnBird(coords.x, coords.y, coords.rect);
+          state.field.hoveringBird = overBird;
+          els.fieldStageCanvas.classList.toggle('is-hover-bird', overBird);
+        }
+      });
+
+      els.fieldStageCanvas.addEventListener('pointerdown', function (e) {
+        var coords = getCanvasNormCoords(e.clientX, e.clientY);
+        state.field.pointerInside = true;
+        state.field.pointerX = coords.x;
+        state.field.pointerY = coords.y;
+        state.field.dragStartPxX = e.clientX;
+        state.field.dragStartPxY = e.clientY;
+        state.field.dragMoved = false;
+
+        if (isPointerOnBird(coords.x, coords.y, coords.rect)) {
+          state.field.isDragging = true;
+          state.field.hoveringBird = true;
+          els.fieldStageCanvas.classList.add('is-dragging-bird');
+          els.fieldStageCanvas.classList.remove('is-hover-bird');
+          if (els.fieldStageCanvas.setPointerCapture) {
+            try {
+              els.fieldStageCanvas.setPointerCapture(e.pointerId);
+            } catch (err) {
+              // Ignore capture failure on synthetic pointers
+            }
+          }
+        }
+      });
+
+      var endCanvasPointer = function (e, clicked) {
+        if (state.field.isDragging) {
+          state.field.isDragging = false;
+          els.fieldStageCanvas.classList.remove('is-dragging-bird');
+          if (els.fieldStageCanvas.releasePointerCapture) {
+            try {
+              els.fieldStageCanvas.releasePointerCapture(e.pointerId);
+            } catch (err) {
+              // Ignore if not captured
+            }
+          }
+          if (!state.field.dragMoved) {
+            state.field.displayUntil = Date.now() + 3600;
+          }
+          return;
+        }
+        if (clicked) {
+          var coords = getCanvasNormCoords(e.clientX, e.clientY);
+          var bird = getBirdById(state.field.birdId);
+          state.field.targetX = clampNumber(coords.x, 0.1, 0.9);
+          state.field.targetY =
+            bird && isGroundedBird(bird)
+              ? clampNumber(coords.y, 0.58, 0.81)
+              : clampNumber(coords.y, 0.16, 0.76);
+          state.field.manualMoveUntil = Date.now() + 3800;
+          state.field.facing = coords.x >= state.field.posX ? 1 : -1;
+        }
+      };
+
+      els.fieldStageCanvas.addEventListener('pointerup', function (e) {
+        endCanvasPointer(e, true);
+      });
+
+      els.fieldStageCanvas.addEventListener('pointercancel', function (e) {
+        endCanvasPointer(e, false);
+      });
+
+      els.fieldStageCanvas.addEventListener('pointerleave', function () {
+        state.field.pointerInside = false;
+        state.field.hoveringBird = false;
+        els.fieldStageCanvas.classList.remove('is-hover-bird');
+      });
+    }
+
     if (els.fieldCallBtn) {
       els.fieldCallBtn.addEventListener('click', function () {
         toggleBirdCall(state.field.birdId);
@@ -3374,6 +4436,8 @@
       fieldStageCanvas: document.getElementById('field-stage-canvas'),
       fieldShutterFlash: document.getElementById('field-shutter-flash'),
       fieldObservationLog: document.getElementById('field-observation-log'),
+      fieldFollowToggleBtn: document.getElementById('field-follow-toggle-btn'),
+      fieldHabitBtn: document.getElementById('field-habit-btn'),
       fieldCallBtn: document.getElementById('field-call-btn'),
       fieldCaptureBtn: document.getElementById('field-capture-btn'),
       fieldGalleryCount: document.getElementById('field-gallery-count'),

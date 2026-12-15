@@ -132,6 +132,21 @@
         preferredFoods: ['fruit', 'insects'],
         feedingTip: '臺灣藍鵲活躍於白天至黃昏的闊葉林冠，偏愛成熟野果與大型昆蟲。'
       },
+      appearance: {
+        bodyType: 'percher',
+        locomotion: 'fly',
+        habitAction: '群飛滑過林間並擺動藍白長尾羽',
+        primary: '#1d4ed8',
+        secondary: '#111827',
+        belly: '#2563eb',
+        accent: '#dc2626',
+        beak: '#dc2626',
+        legs: '#dc2626',
+        tailStyle: 'magpie_long',
+        crest: 'none',
+        baseY: 0.48,
+        scale: 0.94
+      },
       credit: 'Wikimedia Commons · 亞洲典藏資料夾'
     },
     {
@@ -166,6 +181,21 @@
         preferredWeather: ['clear', 'snow'],
         preferredFoods: ['fish', 'nuts_seeds'],
         feedingTip: '丹頂鶴常於黎明或黃昏在結霜濕地淺灘覓食魚蝦與穀物，冬雪無礙其優雅活動。'
+      },
+      appearance: {
+        bodyType: 'crane',
+        locomotion: 'wade_walk',
+        habitAction: '於淺灘優雅涉水並展翅跳起求偶舞',
+        primary: '#f8fafc',
+        secondary: '#1c1917',
+        belly: '#f1f5f9',
+        accent: '#dc2626',
+        beak: '#9c9558',
+        legs: '#1c1917',
+        tailStyle: 'plume',
+        crest: 'red_crown',
+        baseY: 0.67,
+        scale: 1.15
       },
       credit: 'Wikimedia Commons · 亞洲典藏資料夾'
     },
@@ -202,6 +232,21 @@
         preferredFoods: ['nuts_seeds', 'insects'],
         feedingTip: '藍孔雀習慣在清晨與傍晚陽光柔和時走出林緣開闊地啄食種子與地面昆蟲。'
       },
+      appearance: {
+        bodyType: 'peafowl',
+        locomotion: 'wade_walk',
+        habitAction: '昂首漫步並展開滿佈眼斑的華麗尾屏',
+        primary: '#0f4c81',
+        secondary: '#15803d',
+        belly: '#1e3a8a',
+        accent: '#ca8a04',
+        beak: '#78716c',
+        legs: '#78716c',
+        tailStyle: 'peacock_train',
+        crest: 'fan_crest',
+        baseY: 0.68,
+        scale: 1.06
+      },
       credit: 'Wikimedia Commons · 亞洲典藏資料夾'
     },
     {
@@ -236,6 +281,21 @@
         preferredWeather: ['clear', 'mist'],
         preferredFoods: ['fish', 'insects'],
         feedingTip: '翠鳥需要白天晴朗能看清水下魚影的清澈溪流環境，大雨混濁水域會降低捕魚意願。'
+      },
+      appearance: {
+        bodyType: 'kingfisher',
+        locomotion: 'fly',
+        habitAction: '振翅懸停水面後迅捷俯衝捕魚',
+        primary: '#0284c7',
+        secondary: '#0d9488',
+        belly: '#ea580c',
+        accent: '#f97316',
+        beak: '#1c1917',
+        legs: '#dc2626',
+        tailStyle: 'short',
+        crest: 'none',
+        baseY: 0.45,
+        scale: 0.82
       },
       credit: 'Wikimedia Commons · 歐洲典藏資料夾'
     },
@@ -272,6 +332,21 @@
         preferredFoods: ['fish', 'krill_squid'],
         feedingTip: '北極海鸚在白天於海崖與大洋間往返潛泳捕撈小魚與磷蝦，海霧細雨亦不影響返巢。'
       },
+      appearance: {
+        bodyType: 'puffin',
+        locomotion: 'fly',
+        habitAction: '高頻振翅掠過海崖並昂起三色鮮明鳥喙',
+        primary: '#1c1917',
+        secondary: '#f8fafc',
+        belly: '#ffffff',
+        accent: '#ea580c',
+        beak: '#ea580c',
+        legs: '#ea580c',
+        tailStyle: 'short',
+        crest: 'none',
+        baseY: 0.50,
+        scale: 0.90
+      },
       credit: 'Wikimedia Commons · 歐洲典藏資料夾'
     },
     {
@@ -306,6 +381,21 @@
         preferredWeather: ['clear', 'mist'],
         preferredFoods: ['rodents_reptiles'],
         feedingTip: '倉鴞為典型夜行性猛禽，正午強光會躲藏於暗處休息，夜晚無雨時最容易出沒捕鼠。'
+      },
+      appearance: {
+        bodyType: 'owl',
+        locomotion: 'fly',
+        habitAction: '於夜幕下展開寬翼無聲滑翔並轉動心形面盤',
+        primary: '#d6b48c',
+        secondary: '#f5efe6',
+        belly: '#fbf9f5',
+        accent: '#78350f',
+        beak: '#e7d7c1',
+        legs: '#d6b48c',
+        tailStyle: 'short_fan',
+        crest: 'heart_face',
+        baseY: 0.42,
+        scale: 0.96
       },
       credit: 'Wikimedia Commons · 歐洲典藏資料夾'
     },
@@ -342,6 +432,21 @@
         preferredFoods: ['fruit', 'insects'],
         feedingTip: '鳳尾綠咬鵑偏好潮濕多霧的黎明與黃昏森林樹冠，酷愛整顆吞食野生酪梨與森林果實。'
       },
+      appearance: {
+        bodyType: 'quetzal',
+        locomotion: 'fly',
+        habitAction: '拖曳翠綠雙長尾羽於雲霧林間輕盈盤旋',
+        primary: '#059669',
+        secondary: '#047857',
+        belly: '#dc2626',
+        accent: '#eab308',
+        beak: '#eab308',
+        legs: '#78716c',
+        tailStyle: 'quetzal_ribbons',
+        crest: 'fuzzy_crest',
+        baseY: 0.44,
+        scale: 0.92
+      },
       credit: 'Wikimedia Commons · 美洲典藏資料夾'
     },
     {
@@ -376,6 +481,21 @@
         preferredWeather: ['clear', 'rain'],
         preferredFoods: ['fish'],
         feedingTip: '白頭海鵰白天常盤旋於大河與湖泊上空，憑藉敏銳視力俯衝抓捕水面大型魚類。'
+      },
+      appearance: {
+        bodyType: 'raptor',
+        locomotion: 'soar',
+        habitAction: '展開寬大雙翼藉氣流高空盤旋並掠水俯衝',
+        primary: '#452b1a',
+        secondary: '#f8fafc',
+        belly: '#3b2314',
+        accent: '#facc15',
+        beak: '#facc15',
+        legs: '#facc15',
+        tailStyle: 'white_fan',
+        crest: 'white_head',
+        baseY: 0.35,
+        scale: 1.15
       },
       credit: 'Wikimedia Commons · 美洲典藏資料夾'
     },
@@ -412,6 +532,21 @@
         preferredFoods: ['nuts_seeds', 'fruit'],
         feedingTip: '五彩金剛鸚鵡偏好日間晴朗的熱帶雨林，會用強壯鉤喙咬開硬殼堅果與熱帶果實。'
       },
+      appearance: {
+        bodyType: 'parrot',
+        locomotion: 'fly',
+        habitAction: '振翅展示紅黃藍三原色飛羽並甩動長尾',
+        primary: '#dc2626',
+        secondary: '#2563eb',
+        belly: '#ef4444',
+        accent: '#eab308',
+        beak: '#f5efe6',
+        legs: '#44403c',
+        tailStyle: 'macaw_long',
+        crest: 'none',
+        baseY: 0.45,
+        scale: 1.0
+      },
       credit: 'Wikimedia Commons · 美洲典藏資料夾'
     },
     {
@@ -446,6 +581,21 @@
         preferredWeather: ['clear'],
         preferredFoods: ['insects', 'rodents_reptiles'],
         feedingTip: '紫胸佛法僧喜歡晴朗陽光下的草原制高點，待地面昆蟲或蜥蜴出現便快速俯衝捕捉。'
+      },
+      appearance: {
+        bodyType: 'percher',
+        locomotion: 'fly',
+        habitAction: '於草原高處振翼翻滾俯衝並閃現寶藍翼羽',
+        primary: '#0ea5e9',
+        secondary: '#1d4ed8',
+        belly: '#a855f7',
+        accent: '#b45309',
+        beak: '#1c1917',
+        legs: '#78716c',
+        tailStyle: 'forked',
+        crest: 'none',
+        baseY: 0.46,
+        scale: 0.88
       },
       credit: 'Wikimedia Commons · 非洲典藏資料夾'
     },
@@ -482,6 +632,21 @@
         preferredFoods: ['fish', 'rodents_reptiles'],
         feedingTip: '鯨頭鸛習慣在薄霧或陰涼晨昏靜立於沼澤淺水處，耐心伏擊浮上水面換氣的魚類。'
       },
+      appearance: {
+        bodyType: 'shoebill',
+        locomotion: 'wade_walk',
+        habitAction: '靜立沼澤凝視水面後以巨喙迅速猛啄',
+        primary: '#64748b',
+        secondary: '#475569',
+        belly: '#94a3b8',
+        accent: '#cbd5e1',
+        beak: '#c2a67d',
+        legs: '#334155',
+        tailStyle: 'short',
+        crest: 'tuft',
+        baseY: 0.67,
+        scale: 1.15
+      },
       credit: 'Wikimedia Commons · 非洲典藏資料夾'
     },
     {
@@ -516,6 +681,21 @@
         preferredWeather: ['clear'],
         preferredFoods: ['rodents_reptiles', 'insects'],
         feedingTip: '蛇鷲於白天晴朗的草原開闊地帶徒步巡獵，專門鎖定地面爬蟲、蛇類與大型蝗蟲。'
+      },
+      appearance: {
+        bodyType: 'secretary',
+        locomotion: 'wade_walk',
+        habitAction: '挺立長腿大步巡獵草原並猛力踏足制敵',
+        primary: '#cbd5e1',
+        secondary: '#1e293b',
+        belly: '#e2e8f0',
+        accent: '#ea580c',
+        beak: '#94a3b8',
+        legs: '#eab308',
+        tailStyle: 'long_plumes',
+        crest: 'quill_crest',
+        baseY: 0.67,
+        scale: 1.15
       },
       credit: 'Wikimedia Commons · 非洲典藏資料夾'
     },
@@ -552,6 +732,21 @@
         preferredFoods: ['insects'],
         feedingTip: '華麗琴鳥偏愛濕潤多霧的清晨森林底層，會撥開潮濕落葉尋找蚯蚓與甲蟲幼蟲。'
       },
+      appearance: {
+        bodyType: 'lyrebird',
+        locomotion: 'wade_walk',
+        habitAction: '於林地土丘高舉銀白里拉琴狀尾羽鳴唱獻藝',
+        primary: '#785032',
+        secondary: '#a88464',
+        belly: '#9a7b5c',
+        accent: '#e7e5e4',
+        beak: '#292524',
+        legs: '#44403c',
+        tailStyle: 'lyre',
+        crest: 'none',
+        baseY: 0.68,
+        scale: 1.0
+      },
       credit: 'Wikimedia Commons · 大洋洲典藏資料夾'
     },
     {
@@ -586,6 +781,21 @@
         preferredWeather: ['mist', 'rain'],
         preferredFoods: ['fruit'],
         feedingTip: '南方鶴鴕於潮濕雨林底層漫步尋找整顆掉落的成熟果實，對雨林細雨適應極佳。'
+      },
+      appearance: {
+        bodyType: 'cassowary',
+        locomotion: 'wade_walk',
+        habitAction: '昂起角質骨盔於雨林底層穩健邁步巡行',
+        primary: '#1c1917',
+        secondary: '#0284c7',
+        belly: '#292524',
+        accent: '#dc2626',
+        beak: '#292524',
+        legs: '#57534e',
+        tailStyle: 'none',
+        crest: 'casque',
+        baseY: 0.69,
+        scale: 1.14
       },
       credit: 'Wikimedia Commons · 大洋洲典藏資料夾'
     },
@@ -622,6 +832,21 @@
         preferredFoods: ['fruit', 'nuts_seeds'],
         feedingTip: '鴞鸚鵡為嚴格夜行性鳥類，入夜後才會離開洞穴覓食淚柏果實、蕨類與嫩葉。'
       },
+      appearance: {
+        bodyType: 'kakapo',
+        locomotion: 'waddle',
+        habitAction: '於夜色苔原地上輕快搖擺小步並拍翅平衡',
+        primary: '#4d7c0f',
+        secondary: '#84cc16',
+        belly: '#65a30d',
+        accent: '#bef264',
+        beak: '#d6d3d1',
+        legs: '#78716c',
+        tailStyle: 'short',
+        crest: 'owl_disc',
+        baseY: 0.72,
+        scale: 0.96
+      },
       credit: 'Wikimedia Commons · 大洋洲典藏資料夾'
     },
     {
@@ -656,6 +881,21 @@
         preferredWeather: ['snow', 'clear'],
         preferredFoods: ['krill_squid', 'fish'],
         feedingTip: '帝企鵝適應酷寒極地風雪，通常於白天躍入冰緣海域潛水捕食南極磷蝦與銀魚。'
+      },
+      appearance: {
+        bodyType: 'penguin',
+        locomotion: 'waddle',
+        habitAction: '挺立冰原左右搖擺步行並揮動鰭狀翼',
+        primary: '#18181b',
+        secondary: '#f8fafc',
+        belly: '#ffffff',
+        accent: '#f59e0b',
+        beak: '#18181b',
+        legs: '#27272a',
+        tailStyle: 'short',
+        crest: 'gold_cheek',
+        baseY: 0.70,
+        scale: 1.06
       },
       credit: 'Wikimedia Commons · 南極典藏資料夾'
     },
@@ -692,6 +932,21 @@
         preferredFoods: ['krill_squid'],
         feedingTip: '漂泊信天翁仰賴南大洋強勁海風動態滑翔，並在海面掠食烏賊、魷魚與磷蝦。'
       },
+      appearance: {
+        bodyType: 'albatross',
+        locomotion: 'soar',
+        habitAction: '展平三米五修長巨翼乘海風動態側傾滑翔',
+        primary: '#f8fafc',
+        secondary: '#27272a',
+        belly: '#ffffff',
+        accent: '#fda4af',
+        beak: '#fda4af',
+        legs: '#e7d5cc',
+        tailStyle: 'short',
+        crest: 'none',
+        baseY: 0.34,
+        scale: 1.2
+      },
       credit: 'Wikimedia Commons · 南極典藏資料夾'
     },
     {
@@ -726,6 +981,21 @@
         preferredWeather: ['snow', 'clear'],
         preferredFoods: ['krill_squid'],
         feedingTip: '雪鸌能耐受極地嚴寒與降雪，在浮冰縫隙間低飛貼水捕食南極磷蝦與小型魚類。'
+      },
+      appearance: {
+        bodyType: 'petrel',
+        locomotion: 'soar',
+        habitAction: '於南極風雪與浮冰上空輕盈貼水滑翔',
+        primary: '#ffffff',
+        secondary: '#e2e8f0',
+        belly: '#ffffff',
+        accent: '#0f172a',
+        beak: '#0f172a',
+        legs: '#334155',
+        tailStyle: 'short',
+        crest: 'none',
+        baseY: 0.38,
+        scale: 0.88
       },
       credit: 'Wikimedia Commons · 南極典藏資料夾'
     }
