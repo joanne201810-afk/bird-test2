@@ -2,8 +2,10 @@
   'use strict';
 
   var DATA = window.AVIAN_ATLAS_DATA;
+  var AUDIO = window.AVIAN_AUDIO;
   var STORAGE_FAVORITES_KEY = 'world_birds_atlas_favorites_v1';
   var STORAGE_NOTES_KEY = 'world_birds_atlas_notes_v1';
+  var STORAGE_QUIZ_BEST_KEY = 'world_birds_atlas_quiz_best_v1';
 
   var STATUS_RISK_ORDER = {
     CR: 5,
@@ -20,8 +22,22 @@
     status: 'all',
     sort: 'accession',
     favoritesOnly: false,
+    viewMode: 'grid',
+    selectedMapBirdId: null,
+    playingBirdId: null,
+    ambientEnabled: false,
+    ambientScene: 'forest',
     favorites: loadJsonStorage(STORAGE_FAVORITES_KEY, []),
     notes: loadJsonStorage(STORAGE_NOTES_KEY, {}),
+    quiz: {
+      mode: 'mixed',
+      questions: [],
+      currentIndex: 0,
+      score: 0,
+      selectedAnswer: null,
+      history: [],
+      bestScore: Number(loadJsonStorage(STORAGE_QUIZ_BEST_KEY, 0)) || 0
+    },
     activeBirdId: null,
     lastAtlasScrollY: 0
   };
@@ -192,6 +208,268 @@
     els.continentTabs.innerHTML = html;
   }
 
+  function formatCoords(lat, lon) {
+    var ns = lat >= 0 ? 'N' : 'S';
+    var ew = lon >= 0 ? 'E' : 'W';
+    return Math.abs(lat).toFixed(1) + '° ' + ns + ', ' + Math.abs(lon).toFixed(1) + '° ' + ew;
+  }
+
+  function projectLatLon(lat, lon) {
+    return {
+      x: ((lon + 180) / 360) * 1000,
+      y: ((90 - lat) / 180) * 500
+    };
+  }
+
+  function updateNowPlayingUI() {
+    if (!els.nowPlayingBar) return;
+    if (state.playingBirdId) {
+      var bird = getBirdById(state.playingBirdId);
+      if (bird) {
+        els.nowPlayingText.textContent = '鳴聲播放中：' + bird.nameZh;
+        els.nowPlayingBar.hidden = false;
+        return;
+      }
+    }
+    els.nowPlayingBar.hidden = true;
+    els.nowPlayingText.textContent = '';
+  }
+
+  function toggleBirdCall(birdId) {
+    if (!AUDIO) return;
+    var bird = getBirdById(birdId);
+    if (!bird) return;
+
+    if (state.playingBirdId === birdId) {
+      AUDIO.stopBirdCall();
+      state.playingBirdId = null;
+      syncCallUI();
+      return;
+    }
+
+    state.playingBirdId = birdId;
+    syncCallUI();
+    AUDIO.playBirdCall(bird, function () {
+      if (state.playingBirdId === birdId) {
+        state.playingBirdId = null;
+        syncCallUI();
+      }
+    });
+  }
+
+  function syncCallUI() {
+    updateNowPlayingUI();
+    renderBirdsGrid();
+    if (state.viewMode === 'map') {
+      renderMapInspector(getFilteredBirds());
+    }
+    if (state.activeBirdId) {
+      var detailBtn = document.getElementById('detail-call-btn');
+      if (detailBtn) {
+        var playing = state.playingBirdId === state.activeBirdId;
+        detailBtn.classList.toggle('is-playing', playing);
+        detailBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        var labelSpan = detailBtn.querySelector('.call-btn-label');
+        if (labelSpan) {
+          labelSpan.textContent = playing ? '停止鳥語音' : '播放鳥語音';
+        }
+      }
+    }
+    var quizCallBtn = document.getElementById('quiz-call-btn');
+    if (quizCallBtn) {
+      var qBirdId = quizCallBtn.getAttribute('data-play-call');
+      var qPlaying = state.playingBirdId === qBirdId;
+      quizCallBtn.classList.toggle('is-playing', qPlaying);
+      quizCallBtn.setAttribute('aria-pressed', qPlaying ? 'true' : 'false');
+      var qLabel = quizCallBtn.querySelector('.call-btn-label');
+      if (qLabel) {
+        qLabel.textContent = qPlaying ? '停止鳥語音' : '播放考題鳥語音';
+      }
+    }
+  }
+
+  function setViewMode(mode) {
+    state.viewMode = mode === 'map' ? 'map' : 'grid';
+    els.viewGridBtn.classList.toggle('is-active', state.viewMode === 'grid');
+    els.viewGridBtn.setAttribute('aria-pressed', state.viewMode === 'grid' ? 'true' : 'false');
+    els.viewMapBtn.classList.toggle('is-active', state.viewMode === 'map');
+    els.viewMapBtn.setAttribute('aria-pressed', state.viewMode === 'map' ? 'true' : 'false');
+    renderBirdsGrid();
+  }
+
+  function renderMapInspector(filteredList) {
+    if (!els.mapInspector) return;
+    var selected = getBirdById(state.selectedMapBirdId);
+    var inFiltered = selected && filteredList.some(function (b) { return b.id === selected.id; });
+    if (!inFiltered) {
+      selected = filteredList[0] || null;
+      state.selectedMapBirdId = selected ? selected.id : null;
+    }
+
+    if (!selected) {
+      els.mapInspector.innerHTML = '';
+      return;
+    }
+
+    var saved = isFavorite(selected.id);
+    var playing = state.playingBirdId === selected.id;
+    var coordStr = formatCoords(selected.lat, selected.lon);
+
+    els.mapCoordReadout.textContent =
+      selected.nameZh + ' · ' + coordStr + '（顯示 ' + filteredList.length + ' 處熱點）';
+
+    els.mapInspector.innerHTML =
+      '<div class="inspector-media">' +
+      '<img src="' +
+      escapeHtml(selected.image) +
+      '" alt="' +
+      escapeHtml(selected.nameZh + ' (' + selected.scientific + ')') +
+      '" data-bird-id="' +
+      escapeHtml(selected.id) +
+      '" referrerpolicy="no-referrer" />' +
+      '</div>' +
+      '<div class="inspector-body">' +
+      '<p class="card-meta-line">' +
+      '<span>' +
+      escapeHtml(selected.continentLabel) +
+      '</span>' +
+      '<span aria-hidden="true">·</span>' +
+      '<span class="tabular-nums">' +
+      escapeHtml(coordStr) +
+      '</span>' +
+      '<span aria-hidden="true">·</span>' +
+      '<span class="status-inline" data-code="' +
+      escapeHtml(selected.statusCode) +
+      '">' +
+      escapeHtml(selected.statusLabel) +
+      '</span>' +
+      '</p>' +
+      '<h3 class="inspector-title">' +
+      escapeHtml(selected.nameZh) +
+      '</h3>' +
+      '<p class="card-scientific">' +
+      escapeHtml(selected.scientific) +
+      ' · ' +
+      escapeHtml(selected.nameEn) +
+      '</p>' +
+      '<p class="inspector-region"><strong>分布區域：</strong>' +
+      escapeHtml(selected.region) +
+      '</p>' +
+      '<p class="inspector-call-note"><strong>鳴聲特徵：</strong>' +
+      escapeHtml(selected.call) +
+      '</p>' +
+      '<div class="inspector-actions">' +
+      '<button type="button" class="call-btn' +
+      (playing ? ' is-playing' : '') +
+      '" data-play-call="' +
+      escapeHtml(selected.id) +
+      '" aria-pressed="' +
+      (playing ? 'true' : 'false') +
+      '">' +
+      '<span class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></span>' +
+      '<span>' +
+      (playing ? '停止鳥語音' : '播放鳥語音') +
+      '</span>' +
+      '</button>' +
+      '<button type="button" class="save-btn' +
+      (saved ? ' is-saved' : '') +
+      '" data-toggle-save="' +
+      escapeHtml(selected.id) +
+      '" aria-pressed="' +
+      (saved ? 'true' : 'false') +
+      '">' +
+      '<span>' +
+      (saved ? '已收藏' : '收藏') +
+      '</span>' +
+      '</button>' +
+      '<button type="button" class="btn btn-primary" data-open-bird="' +
+      escapeHtml(selected.id) +
+      '">開啟標本詳情</button>' +
+      '</div>' +
+      '</div>';
+
+    attachImageFallbacks(els.mapInspector);
+  }
+
+  function renderMapHotspots(filteredList) {
+    if (!els.mapHotspotsLayer) return;
+
+    if (
+      !state.selectedMapBirdId ||
+      !filteredList.some(function (b) {
+        return b.id === state.selectedMapBirdId;
+      })
+    ) {
+      state.selectedMapBirdId = filteredList[0] ? filteredList[0].id : null;
+    }
+
+    var halos = [];
+    var markers = [];
+
+    filteredList.forEach(function (bird) {
+      var pt = projectLatLon(bird.lat, bird.lon);
+      var isSelected = bird.id === state.selectedMapBirdId;
+      var radius = bird.rangeRadius || 28;
+
+      halos.push(
+        '<circle cx="' +
+          pt.x.toFixed(1) +
+          '" cy="' +
+          pt.y.toFixed(1) +
+          '" r="' +
+          radius +
+          '" class="map-hotspot-halo' +
+          (isSelected ? ' is-selected' : '') +
+          '" />'
+      );
+
+      var labelAnchor = pt.x > 840 ? 'end' : 'start';
+      var labelDx = pt.x > 840 ? -11 : 11;
+
+      markers.push(
+        '<g class="map-marker' +
+          (isSelected ? ' is-selected' : '') +
+          '" data-map-bird="' +
+          escapeHtml(bird.id) +
+          '" tabindex="0" role="button" aria-label="' +
+          escapeHtml(bird.nameZh + ' ' + formatCoords(bird.lat, bird.lon)) +
+          '">' +
+          '<circle cx="' +
+          pt.x.toFixed(1) +
+          '" cy="' +
+          pt.y.toFixed(1) +
+          '" r="16" class="map-marker-hit" />' +
+          '<circle cx="' +
+          pt.x.toFixed(1) +
+          '" cy="' +
+          pt.y.toFixed(1) +
+          '" r="' +
+          (isSelected ? '7.5' : '6') +
+          '" class="map-marker-ring" />' +
+          '<circle cx="' +
+          pt.x.toFixed(1) +
+          '" cy="' +
+          pt.y.toFixed(1) +
+          '" r="' +
+          (isSelected ? '3.8' : '3') +
+          '" class="map-marker-core" />' +
+          '<text x="' +
+          (pt.x + labelDx).toFixed(1) +
+          '" y="' +
+          (pt.y + 4).toFixed(1) +
+          '" text-anchor="' +
+          labelAnchor +
+          '" class="map-marker-label">' +
+          escapeHtml(bird.nameZh) +
+          '</text>' +
+          '</g>'
+      );
+    });
+
+    els.mapHotspotsLayer.innerHTML = halos.join('') + markers.join('');
+    renderMapInspector(filteredList);
+  }
+
   function renderBirdsGrid() {
     var list = getFilteredBirds();
     var hasActiveFilters =
@@ -207,14 +485,28 @@
 
     if (list.length === 0) {
       els.birdsGrid.innerHTML = '';
+      els.birdsGrid.hidden = true;
+      els.atlasMapView.hidden = true;
       els.emptyState.hidden = false;
       return;
     }
 
     els.emptyState.hidden = true;
+
+    if (state.viewMode === 'map') {
+      els.birdsGrid.hidden = true;
+      els.atlasMapView.hidden = false;
+      renderMapHotspots(list);
+      return;
+    }
+
+    els.atlasMapView.hidden = true;
+    els.birdsGrid.hidden = false;
+
     var cardsHtml = list
       .map(function (bird) {
         var saved = isFavorite(bird.id);
+        var playing = state.playingBirdId === bird.id;
         var wingspanText = bird.wingspanCm > 0 ? '翼展 ' + bird.wingspanCm + ' cm' : '不飛行鳥類';
         return (
           '<article class="bird-card" data-id="' +
@@ -271,6 +563,20 @@
           wingspanText +
           '</span>' +
           '<div class="card-actions">' +
+          '<button type="button" class="call-btn' +
+          (playing ? ' is-playing' : '') +
+          '" data-play-call="' +
+          escapeHtml(bird.id) +
+          '" aria-pressed="' +
+          (playing ? 'true' : 'false') +
+          '" title="播放 ' +
+          escapeHtml(bird.nameZh) +
+          ' 鳥語音">' +
+          '<span class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></span>' +
+          '<span>' +
+          (playing ? '停止' : '鳥語音') +
+          '</span>' +
+          '</button>' +
           '<button type="button" class="save-btn' +
           (saved ? ' is-saved' : '') +
           '" data-toggle-save="' +
@@ -441,8 +747,388 @@
     els.notebookList.innerHTML = html;
   }
 
+  function shuffleArray(arr) {
+    var copy = arr.slice();
+    for (var i = copy.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function saveQuizBest(score) {
+    if (score > state.quiz.bestScore) {
+      state.quiz.bestScore = score;
+      try {
+        window.localStorage.setItem(STORAGE_QUIZ_BEST_KEY, String(score));
+      } catch (e) {
+        // Ignore storage error
+      }
+    }
+  }
+
+  function buildQuizQuestions(mode) {
+    var continentIds = ['asia', 'europe', 'americas', 'africa', 'oceania', 'antarctica'];
+    var sampledBirds = continentIds.map(function (cId) {
+      var pool = DATA.birds.filter(function (b) {
+        return b.continent === cId;
+      });
+      return pool[Math.floor(Math.random() * pool.length)];
+    });
+
+    sampledBirds = shuffleArray(sampledBirds);
+
+    var mixedPattern = ['visual', 'audio', 'ecology', 'visual', 'audio', 'ecology'];
+
+    return sampledBirds.map(function (bird, idx) {
+      var qType = mode === 'mixed' ? mixedPattern[idx % mixedPattern.length] : mode;
+
+      if (qType === 'ecology') {
+        var askContinent = idx % 2 === 0;
+        if (askContinent) {
+          var otherContinents = shuffleArray(
+            DATA.continents.filter(function (c) {
+              return c.id !== 'all' && c.id !== bird.continent;
+            })
+          ).slice(0, 3);
+          var contOptions = shuffleArray(
+            [{ value: bird.continent, main: bird.continentLabel, sub: bird.continent.toUpperCase() }].concat(
+              otherContinents.map(function (c) {
+                return { value: c.id, main: c.label, sub: c.en };
+              })
+            )
+          );
+          return {
+            type: 'ecology',
+            typeLabel: '洲際分布題',
+            bird: bird,
+            prompt: '觀察圖中的「' + bird.nameZh + '」，牠主要自然分布於下列哪一個洲際？',
+            correctValue: bird.continent,
+            options: contOptions,
+            fact: bird.nameZh + '（' + bird.scientific + '）主要棲息於' + bird.continentLabel + '：' + bird.region + '。'
+          };
+        }
+
+        var otherHabitats = shuffleArray(
+          DATA.habitats.filter(function (h) {
+            return h.id !== bird.habitat;
+          })
+        ).slice(0, 3);
+        var habOptions = shuffleArray(
+          [{ value: bird.habitat, main: bird.habitat, sub: '主要棲地' }].concat(
+            otherHabitats.map(function (h) {
+              return { value: h.id, main: h.id, sub: h.en };
+            })
+          )
+        );
+        return {
+          type: 'ecology',
+          typeLabel: '棲地生態題',
+          bird: bird,
+          prompt: '「' + bird.nameZh + '」最依賴下列哪一種生態棲地環境？',
+          correctValue: bird.habitat,
+          options: habOptions,
+          fact: bird.summary + '（主要分布：' + bird.region + '）'
+        };
+      }
+
+      var distractors = shuffleArray(
+        DATA.birds.filter(function (b) {
+          return b.id !== bird.id;
+        })
+      ).slice(0, 3);
+
+      var speciesOptions = shuffleArray(
+        [bird].concat(distractors).map(function (b) {
+          return {
+            value: b.id,
+            main: b.nameZh,
+            sub: b.scientific
+          };
+        })
+      );
+
+      if (qType === 'audio') {
+        return {
+          type: 'audio',
+          typeLabel: '聽聲辨鳥題',
+          bird: bird,
+          prompt: '請點擊左側播放鳥語音，判斷這段鳴叫聲屬於哪一種鳥類？',
+          correctValue: bird.id,
+          options: speciesOptions,
+          fact: bird.nameZh + '（' + bird.continentLabel + '）的鳴聲特徵：' + bird.call + '。'
+        };
+      }
+
+      return {
+        type: 'visual',
+        typeLabel: '標本看圖題',
+        bird: bird,
+        prompt: '請辨識左側標本影像所拍攝的是哪一種世界代表性鳥類？',
+        correctValue: bird.id,
+        options: speciesOptions,
+        fact: bird.nameZh + '屬於' + bird.family + '，' + bird.summary
+      };
+    });
+  }
+
+  function startNewQuiz(mode) {
+    if (AUDIO) {
+      AUDIO.stopBirdCall();
+      state.playingBirdId = null;
+      updateNowPlayingUI();
+    }
+    if (mode) {
+      state.quiz.mode = mode;
+    }
+    state.quiz.questions = buildQuizQuestions(state.quiz.mode);
+    state.quiz.currentIndex = 0;
+    state.quiz.score = 0;
+    state.quiz.selectedAnswer = null;
+    state.quiz.history = [];
+    renderQuiz();
+  }
+
+  function renderQuizModeTabs() {
+    if (!els.quizModeTabs) return;
+    var btns = els.quizModeTabs.querySelectorAll('[data-quiz-mode]');
+    btns.forEach(function (btn) {
+      var isActive = btn.getAttribute('data-quiz-mode') === state.quiz.mode;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+  }
+
+  function renderQuiz() {
+    if (!els.quizStage) return;
+    renderQuizModeTabs();
+
+    var qState = state.quiz;
+    var total = qState.questions.length;
+    els.quizBestText.textContent = '最高紀錄 ' + qState.bestScore + ' / ' + total;
+
+    if (qState.currentIndex >= total) {
+      els.quizProgressText.textContent = '測驗完成 · 總分 ' + qState.score + ' / ' + total;
+      var pct = Math.round((qState.score / total) * 100);
+      var summaryTitle =
+        qState.score >= 5
+          ? '卓越的鳥類博物學觀察家'
+          : qState.score >= 3
+          ? '具備良好的全球鳥類辨識力'
+          : '完成全球鳥類生態探索挑戰';
+
+      var reviewHtml = qState.history
+        .map(function (entry) {
+          return (
+            '<div class="quiz-review-item">' +
+            '<img class="quiz-review-thumb" src="' +
+            escapeHtml(entry.bird.image) +
+            '" alt="' +
+            escapeHtml(entry.bird.nameZh) +
+            '" referrerpolicy="no-referrer" loading="lazy" />' +
+            '<div class="quiz-review-info">' +
+            '<p class="quiz-review-name">' +
+            escapeHtml(entry.bird.nameZh) +
+            '</p>' +
+            '<p class="quiz-review-status ' +
+            (entry.isCorrect ? 'is-correct' : 'is-wrong') +
+            '">' +
+            (entry.isCorrect ? '✓ 答對' : '✕ 答錯') +
+            ' · ' +
+            escapeHtml(entry.bird.continentLabel) +
+            '</p>' +
+            '</div>' +
+            '<button type="button" class="btn-link" data-open-bird="' +
+            escapeHtml(entry.bird.id) +
+            '">檢視</button>' +
+            '</div>'
+          );
+        })
+        .join('');
+
+      els.quizStage.innerHTML =
+        '<div class="quiz-summary">' +
+        '<div class="quiz-summary-top">' +
+        '<div>' +
+        '<p class="quiz-meta-line">測驗結算 · 涵蓋全球六大洲際標本</p>' +
+        '<h3 class="section-title">' +
+        summaryTitle +
+        '</h3>' +
+        '<p class="quiz-summary-score tabular-nums">本次得分 ' +
+        qState.score +
+        ' / ' +
+        total +
+        '（正確率 ' +
+        pct +
+        '%）</p>' +
+        '</div>' +
+        '<button type="button" class="btn btn-primary" id="quiz-play-again-btn">再測驗一回合</button>' +
+        '</div>' +
+        '<div class="quiz-review-grid">' +
+        reviewHtml +
+        '</div>' +
+        '</div>';
+      return;
+    }
+
+    var currentQ = qState.questions[qState.currentIndex];
+    var bird = currentQ.bird;
+    var answered = qState.selectedAnswer !== null;
+    var isCorrect = answered && qState.selectedAnswer === currentQ.correctValue;
+    var isPlaying = state.playingBirdId === bird.id;
+
+    els.quizProgressText.textContent =
+      '第 ' + (qState.currentIndex + 1) + ' / ' + total + ' 題 · 得分 ' + qState.score;
+
+    var stimulusHtml = '';
+    if (currentQ.type === 'audio' && !answered) {
+      stimulusHtml =
+        '<div class="quiz-audio-stage">' +
+        '<p class="quiz-audio-hint">分布線索：' +
+        escapeHtml(bird.continentLabel + ' · ' + bird.habitat) +
+        '</p>' +
+        '<button type="button" id="quiz-call-btn" class="call-btn' +
+        (isPlaying ? ' is-playing' : '') +
+        '" data-play-call="' +
+        escapeHtml(bird.id) +
+        '" aria-pressed="' +
+        (isPlaying ? 'true' : 'false') +
+        '">' +
+        '<span class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></span>' +
+        '<span class="call-btn-label">' +
+        (isPlaying ? '停止鳥語音' : '播放考題鳥語音') +
+        '</span>' +
+        '</button>' +
+        '<p class="quiz-audio-clue">聲音筆記提示：' +
+        escapeHtml(bird.call) +
+        '</p>' +
+        '</div>';
+    } else {
+      stimulusHtml =
+        '<img class="quiz-stimulus-img" src="' +
+        escapeHtml(bird.image) +
+        '" alt="考題鳥類標本影像" data-bird-id="' +
+        escapeHtml(bird.id) +
+        '" referrerpolicy="no-referrer" />' +
+        '<div class="quiz-stimulus-bar">' +
+        '<span>' +
+        (answered
+          ? escapeHtml(bird.nameZh + ' · ' + bird.scientific)
+          : '提示：體長約 ' + bird.lengthCm + ' cm · ' + escapeHtml(bird.family)) +
+        '</span>' +
+        '<button type="button" id="quiz-call-btn" class="call-btn' +
+        (isPlaying ? ' is-playing' : '') +
+        '" data-play-call="' +
+        escapeHtml(bird.id) +
+        '" aria-pressed="' +
+        (isPlaying ? 'true' : 'false') +
+        '">' +
+        '<span class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></span>' +
+        '<span class="call-btn-label">' +
+        (isPlaying ? '停止鳥語音' : '聽鳴聲提示') +
+        '</span>' +
+        '</button>' +
+        '</div>';
+    }
+
+    var optionsHtml = currentQ.options
+      .map(function (opt) {
+        var cls = 'quiz-option-btn';
+        if (answered) {
+          if (opt.value === currentQ.correctValue) {
+            cls += ' is-correct';
+          } else if (opt.value === qState.selectedAnswer) {
+            cls += ' is-wrong';
+          }
+        }
+        return (
+          '<button type="button" class="' +
+          cls +
+          '" data-quiz-answer="' +
+          escapeHtml(opt.value) +
+          '"' +
+          (answered ? ' disabled' : '') +
+          '>' +
+          '<span class="quiz-option-main">' +
+          escapeHtml(opt.main) +
+          '</span>' +
+          '<span class="quiz-option-sub">' +
+          escapeHtml(opt.sub) +
+          '</span>' +
+          '</button>'
+        );
+      })
+      .join('');
+
+    var feedbackHtml = '';
+    if (answered) {
+      feedbackHtml =
+        '<div class="quiz-feedback">' +
+        '<div class="quiz-feedback-head">' +
+        '<span class="quiz-feedback-verdict ' +
+        (isCorrect ? 'is-correct' : 'is-wrong') +
+        '">' +
+        (isCorrect ? '✓ 回答正確' : '✕ 回答不正確') +
+        '</span>' +
+        '<button type="button" class="btn-link" data-open-bird="' +
+        escapeHtml(bird.id) +
+        '">查看 ' +
+        escapeHtml(bird.nameZh) +
+        ' 標本詳情</button>' +
+        '</div>' +
+        '<p class="quiz-feedback-fact">' +
+        escapeHtml(currentQ.fact) +
+        '</p>' +
+        '<div class="quiz-feedback-actions">' +
+        '<span class="tabular-nums" style="font-size:0.8125rem;color:var(--ink-muted)">目前累積 ' +
+        qState.score +
+        ' 分</span>' +
+        '<button type="button" id="quiz-next-btn" class="btn btn-primary">' +
+        (qState.currentIndex + 1 >= total ? '查看測驗成績' : '下一題') +
+        '</button>' +
+        '</div>' +
+        '</div>';
+    }
+
+    els.quizStage.innerHTML =
+      '<div class="quiz-card">' +
+      '<div class="quiz-stimulus">' +
+      stimulusHtml +
+      '</div>' +
+      '<div class="quiz-question-col">' +
+      '<p class="quiz-meta-line">' +
+      '<span class="tabular-nums">題號 ' +
+      (qState.currentIndex + 1) +
+      ' / ' +
+      total +
+      '</span>' +
+      '<span aria-hidden="true">·</span>' +
+      '<span>' +
+      escapeHtml(currentQ.typeLabel) +
+      '</span>' +
+      '<span aria-hidden="true">·</span>' +
+      '<span>' +
+      escapeHtml(bird.continentLabel) +
+      '</span>' +
+      '</p>' +
+      '<h3 class="quiz-question-title">' +
+      escapeHtml(currentQ.prompt) +
+      '</h3>' +
+      '<div class="quiz-options">' +
+      optionsHtml +
+      '</div>' +
+      feedbackHtml +
+      '</div>' +
+      '</div>';
+
+    attachImageFallbacks(els.quizStage);
+  }
+
   function renderDetailView(bird) {
     var saved = isFavorite(bird.id);
+    var playing = state.playingBirdId === bird.id;
     var currentNote = state.notes[bird.id] || '';
     var wingspanStr =
       bird.wingspanCm > 0 ? bird.wingspanCm + ' cm' : '不具飛行能力（走禽 / 水棲）';
@@ -472,7 +1158,7 @@
       '</div>' +
       '<div class="detail-info">' +
       '<p class="detail-accession tabular-nums">' +
-      escapeHtml(bird.accession + ' · ' + bird.continentLabel) +
+      escapeHtml(bird.accession + ' · ' + bird.continentLabel + ' · ' + formatCoords(bird.lat, bird.lon)) +
       '</p>' +
       '<h1 class="detail-title" id="detail-title">' +
       escapeHtml(bird.nameZh) +
@@ -485,12 +1171,33 @@
       '<p class="detail-essay">' +
       escapeHtml(bird.essay) +
       '</p>' +
+      '<div class="detail-audio-box">' +
+      '<div class="detail-audio-info">' +
+      '<p class="detail-audio-label">鳥語音與鳴聲紀錄</p>' +
+      '<p class="detail-audio-desc">' +
+      escapeHtml(bird.call) +
+      '</p>' +
+      '</div>' +
+      '<button type="button" id="detail-call-btn" class="call-btn' +
+      (playing ? ' is-playing' : '') +
+      '" aria-pressed="' +
+      (playing ? 'true' : 'false') +
+      '">' +
+      '<span class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></span>' +
+      '<span class="call-btn-label">' +
+      (playing ? '停止鳥語音' : '播放鳥語音') +
+      '</span>' +
+      '</button>' +
+      '</div>' +
       '<dl class="accession-dl">' +
       '<div class="accession-row"><dt>分類位階</dt><dd>' +
       escapeHtml(bird.order + ' / ' + bird.family) +
       '</dd></div>' +
       '<div class="accession-row"><dt>主要分布區</dt><dd>' +
       escapeHtml(bird.region) +
+      '</dd></div>' +
+      '<div class="accession-row"><dt>地理座標</dt><dd class="tabular-nums">' +
+      escapeHtml(formatCoords(bird.lat, bird.lon)) +
       '</dd></div>' +
       '<div class="accession-row"><dt>生態棲地</dt><dd>' +
       escapeHtml(bird.habitat) +
@@ -507,9 +1214,6 @@
       '</dd></div>' +
       '<div class="accession-row"><dt>食性與覓食</dt><dd>' +
       escapeHtml(bird.diet) +
-      '</dd></div>' +
-      '<div class="accession-row"><dt>鳴聲特徵</dt><dd>' +
-      escapeHtml(bird.call) +
       '</dd></div>' +
       '</dl>' +
       '<div class="field-note-box">' +
@@ -536,6 +1240,13 @@
 
     els.detailContent.innerHTML = detailHtml;
     attachImageFallbacks(els.detailContent);
+
+    var detailCallBtn = document.getElementById('detail-call-btn');
+    if (detailCallBtn) {
+      detailCallBtn.addEventListener('click', function () {
+        toggleBirdCall(bird.id);
+      });
+    }
 
     var zoomBtn = document.getElementById('detail-zoom-btn');
     var zoomTrigger = document.getElementById('detail-zoom-trigger');
@@ -656,6 +1367,9 @@
     } else if (hash === '#/notebook') {
       updateActiveNav('notebook');
       scrollToSection('notebook-section');
+    } else if (hash === '#/quiz') {
+      updateActiveNav('quiz');
+      scrollToSection('quiz-section');
     } else {
       updateActiveNav('overview');
       if (hash === '#/overview') {
@@ -786,6 +1500,12 @@
     els.emptyResetBtn.addEventListener('click', resetAllFilters);
 
     els.birdsGrid.addEventListener('click', function (e) {
+      var callBtn = e.target.closest('[data-play-call]');
+      if (callBtn) {
+        e.stopPropagation();
+        toggleBirdCall(callBtn.getAttribute('data-play-call'));
+        return;
+      }
       var saveBtn = e.target.closest('[data-toggle-save]');
       if (saveBtn) {
         e.stopPropagation();
@@ -806,6 +1526,85 @@
           navigateToBird(mediaEl.getAttribute('data-open-bird'));
         }
       }
+    });
+
+    els.viewGridBtn.addEventListener('click', function () {
+      setViewMode('grid');
+    });
+
+    els.viewMapBtn.addEventListener('click', function () {
+      setViewMode('map');
+    });
+
+    els.mapHotspotsLayer.addEventListener('click', function (e) {
+      var marker = e.target.closest('[data-map-bird]');
+      if (!marker) return;
+      state.selectedMapBirdId = marker.getAttribute('data-map-bird');
+      renderMapHotspots(getFilteredBirds());
+    });
+
+    els.mapHotspotsLayer.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        var marker = e.target.closest('[data-map-bird]');
+        if (!marker) return;
+        e.preventDefault();
+        state.selectedMapBirdId = marker.getAttribute('data-map-bird');
+        renderMapHotspots(getFilteredBirds());
+      }
+    });
+
+    els.mapInspector.addEventListener('click', function (e) {
+      var callBtn = e.target.closest('[data-play-call]');
+      if (callBtn) {
+        toggleBirdCall(callBtn.getAttribute('data-play-call'));
+        return;
+      }
+      var saveBtn = e.target.closest('[data-toggle-save]');
+      if (saveBtn) {
+        toggleFavorite(saveBtn.getAttribute('data-toggle-save'));
+        return;
+      }
+      var openBtn = e.target.closest('[data-open-bird]');
+      if (openBtn) {
+        navigateToBird(openBtn.getAttribute('data-open-bird'));
+      }
+    });
+
+    els.ambientToggleBtn.addEventListener('click', function () {
+      if (!AUDIO) return;
+      if (state.ambientEnabled) {
+        AUDIO.stopAmbient();
+        state.ambientEnabled = false;
+        els.ambientToggleBtn.setAttribute('aria-pressed', 'false');
+        els.ambientToggleLabel.textContent = '背景音：關閉';
+      } else {
+        AUDIO.setAmbientVolume(Number(els.ambientVolume.value) / 100);
+        AUDIO.startAmbient(state.ambientScene);
+        state.ambientEnabled = true;
+        els.ambientToggleBtn.setAttribute('aria-pressed', 'true');
+        els.ambientToggleLabel.textContent = '背景音：開啟';
+      }
+    });
+
+    els.ambientSceneSelect.addEventListener('change', function () {
+      state.ambientScene = els.ambientSceneSelect.value;
+      if (AUDIO && state.ambientEnabled) {
+        AUDIO.startAmbient(state.ambientScene);
+      }
+    });
+
+    els.ambientVolume.addEventListener('input', function () {
+      if (AUDIO) {
+        AUDIO.setAmbientVolume(Number(els.ambientVolume.value) / 100);
+      }
+    });
+
+    els.stopCallBtn.addEventListener('click', function () {
+      if (AUDIO) {
+        AUDIO.stopBirdCall();
+      }
+      state.playingBirdId = null;
+      syncCallUI();
     });
 
     els.habitatsGrid.addEventListener('click', function (e) {
@@ -840,6 +1639,71 @@
         saveFavorites();
         saveNotes();
         renderAllDynamicViews();
+      }
+    });
+
+    els.quizModeTabs.addEventListener('click', function (e) {
+      var tab = e.target.closest('[data-quiz-mode]');
+      if (!tab) return;
+      startNewQuiz(tab.getAttribute('data-quiz-mode'));
+    });
+
+    els.quizRestartBtn.addEventListener('click', function () {
+      startNewQuiz(state.quiz.mode);
+    });
+
+    els.quizStage.addEventListener('click', function (e) {
+      var playBtn = e.target.closest('[data-play-call]');
+      if (playBtn) {
+        toggleBirdCall(playBtn.getAttribute('data-play-call'));
+        return;
+      }
+
+      var openBtn = e.target.closest('[data-open-bird]');
+      if (openBtn) {
+        navigateToBird(openBtn.getAttribute('data-open-bird'));
+        return;
+      }
+
+      var ansBtn = e.target.closest('[data-quiz-answer]');
+      if (ansBtn && state.quiz.selectedAnswer === null) {
+        var val = ansBtn.getAttribute('data-quiz-answer');
+        var q = state.quiz.questions[state.quiz.currentIndex];
+        state.quiz.selectedAnswer = val;
+        var correct = val === q.correctValue;
+        if (correct) {
+          state.quiz.score += 1;
+        }
+        state.quiz.history.push({
+          bird: q.bird,
+          isCorrect: correct
+        });
+        if (state.quiz.currentIndex + 1 >= state.quiz.questions.length) {
+          saveQuizBest(state.quiz.score);
+        }
+        renderQuiz();
+        return;
+      }
+
+      var nextBtn = e.target.closest('#quiz-next-btn');
+      if (nextBtn) {
+        if (AUDIO) {
+          AUDIO.stopBirdCall();
+          state.playingBirdId = null;
+          updateNowPlayingUI();
+        }
+        state.quiz.currentIndex += 1;
+        state.quiz.selectedAnswer = null;
+        if (state.quiz.currentIndex >= state.quiz.questions.length) {
+          saveQuizBest(state.quiz.score);
+        }
+        renderQuiz();
+        return;
+      }
+
+      var againBtn = e.target.closest('#quiz-play-again-btn');
+      if (againBtn) {
+        startNewQuiz(state.quiz.mode);
       }
     });
 
@@ -891,10 +1755,28 @@
       emptyResetBtn: document.getElementById('empty-reset-btn'),
       resultsCount: document.getElementById('results-count'),
       birdsGrid: document.getElementById('birds-grid'),
+      atlasMapView: document.getElementById('atlas-map-view'),
+      mapHotspotsLayer: document.getElementById('map-hotspots-layer'),
+      mapInspector: document.getElementById('map-inspector'),
+      mapCoordReadout: document.getElementById('map-coord-readout'),
+      viewGridBtn: document.getElementById('view-grid-btn'),
+      viewMapBtn: document.getElementById('view-map-btn'),
+      ambientToggleBtn: document.getElementById('ambient-toggle-btn'),
+      ambientToggleLabel: document.getElementById('ambient-toggle-label'),
+      ambientSceneSelect: document.getElementById('ambient-scene-select'),
+      ambientVolume: document.getElementById('ambient-volume'),
+      nowPlayingBar: document.getElementById('now-playing-bar'),
+      nowPlayingText: document.getElementById('now-playing-text'),
+      stopCallBtn: document.getElementById('stop-call-btn'),
       emptyState: document.getElementById('empty-state'),
       habitatsGrid: document.getElementById('habitats-grid'),
       wingspanChart: document.getElementById('wingspan-chart'),
       notebookList: document.getElementById('notebook-list'),
+      quizModeTabs: document.getElementById('quiz-mode-tabs'),
+      quizProgressText: document.getElementById('quiz-progress-text'),
+      quizBestText: document.getElementById('quiz-best-text'),
+      quizRestartBtn: document.getElementById('quiz-restart-btn'),
+      quizStage: document.getElementById('quiz-stage'),
       kpiSpeciesCount: document.getElementById('kpi-species-count'),
       kpiSavedCount: document.getElementById('kpi-saved-count'),
       randomBirdBtn: document.getElementById('random-bird-btn'),
@@ -913,6 +1795,7 @@
 
     renderAllDynamicViews();
     renderHabitatsAndWingspan();
+    startNewQuiz('mixed');
     bindEvents();
     handleRouteChange();
   }

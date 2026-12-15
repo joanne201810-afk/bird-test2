@@ -36,6 +36,7 @@
           <a href="#/atlas" class="nav-link" data-route="atlas">洲際圖錄</a>
           <a href="#/habitats" class="nav-link" data-route="habitats">棲地翼展</a>
           <a href="#/notebook" class="nav-link" data-route="notebook">觀察筆記</a>
+          <a href="#/quiz" class="nav-link" data-route="quiz">生態測驗</a>
         </nav>
 
         <div class="header-action">
@@ -195,6 +196,81 @@
               </div>
             </div>
 
+            <!-- Workspace View Mode & Ambient Sound Bar -->
+            <div class="atlas-workspace-bar" aria-label="檢視模式與環境音控制">
+              <div class="view-mode-group" role="group" aria-label="圖錄檢視模式切換">
+                <button
+                  type="button"
+                  id="view-grid-btn"
+                  class="view-mode-btn is-active"
+                  data-view-mode="grid"
+                  aria-pressed="true"
+                >
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <rect x="3" y="3" width="6" height="6" rx="1" />
+                    <rect x="11" y="3" width="6" height="6" rx="1" />
+                    <rect x="3" y="11" width="6" height="6" rx="1" />
+                    <rect x="11" y="11" width="6" height="6" rx="1" />
+                  </svg>
+                  <span>圖卡目錄</span>
+                </button>
+                <button
+                  type="button"
+                  id="view-map-btn"
+                  class="view-mode-btn"
+                  data-view-mode="map"
+                  aria-pressed="false"
+                >
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7" />
+                    <path d="M3.5 10h13M10 3a11 11 0 0 1 0 14M10 3a11 11 0 0 0 0 14" />
+                  </svg>
+                  <span>地理分佈熱點</span>
+                </button>
+              </div>
+
+              <div class="ambient-controls">
+                <button
+                  type="button"
+                  id="ambient-toggle-btn"
+                  class="btn btn-outline ambient-toggle"
+                  aria-pressed="false"
+                >
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M3.5 8v4h3l4 3.5V4.5L6.5 8h-3z" />
+                    <path d="M13.5 7.2a4 4 0 0 1 0 5.6M15.8 5a7 7 0 0 1 0 10" stroke-linecap="round" />
+                  </svg>
+                  <span id="ambient-toggle-label">背景音：關閉</span>
+                </button>
+
+                <div class="select-wrap ambient-scene-wrap">
+                  <label for="ambient-scene-select" class="sr-only">背景自然環境音場景</label>
+                  <select id="ambient-scene-select" class="filter-select">
+                    <option value="forest">森林微風與林葉</option>
+                    <option value="wetland">溪畔流水與濕地</option>
+                    <option value="ocean">海洋浪濤與極風</option>
+                  </select>
+                </div>
+
+                <label class="volume-control" for="ambient-volume">
+                  <span class="sr-only">背景音音量</span>
+                  <input
+                    type="range"
+                    id="ambient-volume"
+                    min="0"
+                    max="100"
+                    value="45"
+                    aria-label="背景環境音音量"
+                  />
+                </label>
+
+                <div id="now-playing-bar" class="now-playing-bar" hidden>
+                  <span id="now-playing-text" class="now-playing-text"></span>
+                  <button type="button" id="stop-call-btn" class="btn-link">停止</button>
+                </div>
+              </div>
+            </div>
+
             <!-- Results Status Bar -->
             <div class="results-bar">
               <p class="results-count" id="results-count">顯示 18 筆標本紀錄</p>
@@ -205,6 +281,93 @@
 
             <!-- Bird Cards Grid -->
             <div id="birds-grid" class="birds-grid" aria-live="polite"></div>
+
+            <!-- Interactive Geographical Distribution Hotspot Map View -->
+            <div id="atlas-map-view" class="atlas-map-layout" hidden>
+              <div class="world-map-stage">
+                <svg
+                  id="world-hotspot-svg"
+                  class="world-map-svg"
+                  viewBox="0 0 1000 500"
+                  role="img"
+                  aria-label="全球鳥類地理分佈熱點互動地圖"
+                >
+                  <rect x="0" y="0" width="1000" height="500" class="map-ocean" />
+
+                  <!-- Graticules (30° intervals) -->
+                  <g class="map-graticule" aria-hidden="true">
+                    <line x1="0" y1="83.3" x2="1000" y2="83.3" />
+                    <line x1="0" y1="166.7" x2="1000" y2="166.7" />
+                    <line x1="0" y1="250" x2="1000" y2="250" class="map-equator" />
+                    <line x1="0" y1="333.3" x2="1000" y2="333.3" />
+                    <line x1="0" y1="416.7" x2="1000" y2="416.7" />
+                    <line x1="166.7" y1="0" x2="166.7" y2="500" />
+                    <line x1="333.3" y1="0" x2="333.3" y2="500" />
+                    <line x1="500" y1="0" x2="500" y2="500" class="map-prime-meridian" />
+                    <line x1="666.7" y1="0" x2="666.7" y2="500" />
+                    <line x1="833.3" y1="0" x2="833.3" y2="500" />
+                  </g>
+
+                  <!-- Geographic Landmasses (Equirectangular projection 1000x500) -->
+                  <g class="map-landmasses" aria-hidden="true">
+                    <!-- North America -->
+                    <path class="map-land" d="M 38 72 L 66 52 L 122 50 L 175 48 L 236 58 L 282 72 L 320 96 L 344 106 L 333 122 L 306 135 L 285 162 L 275 182 L 266 176 L 244 180 L 233 197 L 252 214 L 278 225 L 282 232 L 266 226 L 235 206 L 208 190 L 194 186 L 180 168 L 160 146 L 146 118 L 132 96 L 92 84 L 54 88 Z" />
+                    <!-- Greenland -->
+                    <path class="map-land" d="M 355 83 L 368 48 L 415 24 L 448 24 L 452 52 L 420 76 L 378 88 Z" />
+                    <!-- South America -->
+                    <path class="map-land" d="M 282 224 L 315 220 L 344 232 L 382 252 L 404 268 L 395 296 L 380 315 L 352 346 L 332 380 L 318 405 L 304 402 L 294 365 L 296 322 L 286 286 L 274 264 L 280 238 Z" />
+                    <!-- Europe -->
+                    <path class="map-land" d="M 474 147 L 478 128 L 490 116 L 512 104 L 525 91 L 542 74 L 569 52 L 614 55 L 664 60 L 662 96 L 620 118 L 592 134 L 575 138 L 560 132 L 548 148 L 538 140 L 520 132 L 498 144 Z" />
+                    <!-- UK & Ireland -->
+                    <path class="map-land" d="M 480 108 L 492 88 L 498 98 L 494 112 L 482 112 Z" />
+                    <!-- Iceland -->
+                    <path class="map-land" d="M 434 70 L 458 66 L 460 76 L 436 78 Z" />
+                    <!-- Africa -->
+                    <path class="map-land" d="M 482 152 L 518 148 L 558 156 L 589 164 L 615 190 L 642 217 L 622 248 L 611 292 L 582 332 L 556 347 L 542 332 L 536 292 L 525 240 L 496 238 L 466 232 L 452 208 L 458 182 Z" />
+                    <!-- Madagascar -->
+                    <path class="map-land" d="M 622 318 L 634 284 L 642 290 L 632 322 Z" />
+                    <!-- Asia -->
+                    <path class="map-land" d="M 596 148 L 635 135 L 664 110 L 664 60 L 722 50 L 792 36 L 866 48 L 944 58 L 992 68 L 972 88 L 950 95 L 946 112 L 908 110 L 876 135 L 856 153 L 842 164 L 834 182 L 814 202 L 803 218 L 788 247 L 774 232 L 750 189 L 732 204 L 714 228 L 696 202 L 664 190 L 634 186 L 608 164 Z" />
+                    <!-- Taiwan -->
+                    <path class="map-land" d="M 834 181 L 838 181 L 837 188 L 833 187 Z" />
+                    <!-- Japan -->
+                    <path class="map-land" d="M 862 164 L 880 152 L 896 136 L 904 126 L 902 142 L 882 158 L 866 168 Z" />
+                    <!-- Sumatra, Java & Borneo -->
+                    <path class="map-land" d="M 766 238 L 792 256 L 818 268 L 792 264 L 764 244 Z" />
+                    <path class="map-land" d="M 810 236 L 826 234 L 828 252 L 812 252 Z" />
+                    <!-- New Guinea -->
+                    <path class="map-land" d="M 864 256 L 902 264 L 916 278 L 886 274 L 862 264 Z" />
+                    <!-- Australia -->
+                    <path class="map-land" d="M 816 312 L 845 292 L 864 283 L 894 281 L 916 306 L 924 334 L 914 354 L 886 352 L 862 340 L 820 344 L 812 328 Z" />
+                    <!-- New Zealand -->
+                    <path class="map-land" d="M 964 378 L 978 364 L 992 348 L 994 358 L 972 382 Z" />
+                    <!-- Antarctica -->
+                    <path class="map-land" d="M 0 462 L 120 452 L 245 456 L 328 428 L 352 448 L 430 454 L 560 448 L 710 450 L 840 456 L 945 466 L 1000 456 L 1000 500 L 0 500 Z" />
+                  </g>
+
+                  <!-- Dynamic Bird Distribution Hotspots Layer -->
+                  <g id="map-hotspots-layer"></g>
+                </svg>
+
+                <div class="map-footer">
+                  <div class="map-legend">
+                    <span class="legend-item">
+                      <span class="legend-swatch legend-halo" aria-hidden="true"></span>
+                      <span>棲地分佈熱點範圍</span>
+                    </span>
+                    <span class="legend-item">
+                      <span class="legend-swatch legend-pin" aria-hidden="true"></span>
+                      <span>標本座標點（點擊檢視詳情與聆聽鳥語音）</span>
+                    </span>
+                  </div>
+                  <span id="map-coord-readout" class="map-coord-readout tabular-nums">
+                    Equirectangular · 6 Continents
+                  </span>
+                </div>
+              </div>
+
+              <aside id="map-inspector" class="map-inspector" aria-live="polite"></aside>
+            </div>
 
             <!-- Empty State -->
             <div id="empty-state" class="empty-state" hidden>
@@ -262,6 +425,48 @@
             </div>
 
             <div id="notebook-list" class="notebook-list"></div>
+          </div>
+        </section>
+
+        <!-- World Birds Ecology Quiz Section -->
+        <section id="quiz-section" class="quiz-section">
+          <div class="container">
+            <div class="section-header">
+              <div>
+                <p class="section-kicker">04. 世界鳥類生態小測驗</p>
+                <h2 class="section-title">六大洲標本與鳴聲辨識挑戰</h2>
+              </div>
+              <p class="section-summary">
+                每回合橫跨亞洲、歐洲、美洲、非洲、大洋洲與南極選出六道考題，考驗您從外型標本與鳴叫聲紋辨識世界鳥類的能力。
+              </p>
+            </div>
+
+            <div class="quiz-toolbar" aria-label="測驗模式與進度控制">
+              <div class="quiz-mode-tabs" role="tablist" aria-label="測驗題型選擇" id="quiz-mode-tabs">
+                <button type="button" role="tab" class="tab-btn is-active" data-quiz-mode="mixed" aria-selected="true">
+                  綜合辨識
+                </button>
+                <button type="button" role="tab" class="tab-btn" data-quiz-mode="visual" aria-selected="false">
+                  看圖辨識
+                </button>
+                <button type="button" role="tab" class="tab-btn" data-quiz-mode="audio" aria-selected="false">
+                  聽聲辨鳥
+                </button>
+                <button type="button" role="tab" class="tab-btn" data-quiz-mode="ecology" aria-selected="false">
+                  棲地生態
+                </button>
+              </div>
+
+              <div class="quiz-status-group">
+                <span id="quiz-progress-text" class="quiz-progress-text tabular-nums">第 1 / 6 題 · 得分 0</span>
+                <span id="quiz-best-text" class="quiz-best-text tabular-nums">最高紀錄 0 / 6</span>
+                <button type="button" id="quiz-restart-btn" class="btn btn-outline">
+                  重新出題
+                </button>
+              </div>
+            </div>
+
+            <div id="quiz-stage" class="quiz-stage" aria-live="polite"></div>
           </div>
         </section>
       </div>
@@ -332,6 +537,7 @@
           <a href="#/atlas">洲際圖錄</a>
           <a href="#/habitats">棲地翼展</a>
           <a href="#/notebook">觀察筆記</a>
+          <a href="#/quiz">生態測驗</a>
         </div>
         <p class="footer-meta">
           鳥類標本攝影圖檔來源自 Wikimedia Commons 公開授權檔案及自然史典藏主視覺。
@@ -340,6 +546,7 @@
     </footer>
 
     <script defer src="js/birds-data.js"></script>
+    <script defer src="js/audio-engine.js"></script>
     <script defer src="js/app.js"></script>
   </body>
 </html>
