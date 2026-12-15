@@ -1,0 +1,6 @@
+{
+  "name": "世界鳥類圖鑑 · World Birds Atlas",
+  "description": "以純 HTML、CSS 與 JavaScript 建構的全球六大洲代表性鳥類博物誌與靜態圖錄單頁應用程式。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

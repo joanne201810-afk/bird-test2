@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>世界鳥類圖鑑 · World Birds Atlas</title>
+    <meta
+      name="description"
+      content="以純 HTML、CSS 與 JavaScript 建構的全球六大洲代表性鳥類博物誌與靜態圖錄單頁應用程式。"
+    />
+    <meta property="og:title" content="世界鳥類圖鑑 · World Birds Atlas" />
+    <meta
+      property="og:description"
+      content="以純 HTML、CSS 與 JavaScript 建構的全球六大洲代表性鳥類博物誌與靜態圖錄單頁應用程式。"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳至主要內容</a>
+
+    <!-- Top Bar Contract: 3 zones (Wordmark — 4 Nav Links — 1 Primary Action) -->
+    <header class="site-header" id="site-header">
+      <div class="container header-inner">
+        <a href="#/overview" class="brand-mark">世界鳥類圖鑑</a>
+
+        <nav class="main-nav" aria-label="主導覽">
+          <a href="#/overview" class="nav-link" data-route="overview">典藏總覽</a>
+          <a href="#/atlas" class="nav-link" data-route="atlas">洲際圖錄</a>
+          <a href="#/habitats" class="nav-link" data-route="habitats">棲地翼展</a>
+          <a href="#/notebook" class="nav-link" data-route="notebook">觀察筆記</a>
+        </nav>
+
+        <div class="header-action">
+          <button type="button" id="random-bird-btn" class="btn btn-primary">
+            隨機探索
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content">
+      <!-- Main Catalog SPA View -->
+      <div id="catalog-view" class="spa-view">
+        <!-- Exhibition Hero Section -->
+        <section id="overview-section" class="hero-section">
+          <div class="container">
+            <div class="hero-grid">
+              <div class="hero-editorial">
+                <p class="hero-kicker">全球鳥類博物誌 · 六大洲際生態典藏</p>
+                <h1 class="hero-title">羽翼下的世界：全球代表性鳥類圖鑑</h1>
+                <p class="hero-lead editorial-dropcap">
+                  從臺灣中低海拔闊葉林的藍鵲群飛、中美洲雲霧林裡拖曳長尾羽的鳳尾綠咬鵑，到南極冰架上頂著暴風雪孵卵的帝企鵝。本圖鑑依循地理洲際與生態棲地收錄全球代表性鳥類標本影像與野外博物誌紀錄。
+                </p>
+                <div class="hero-actions">
+                  <a href="#/atlas" class="btn btn-primary">瀏覽洲際圖錄</a>
+                  <button type="button" id="hero-random-btn" class="btn btn-text">
+                    隨機開啟一種標本
+                  </button>
+                </div>
+              </div>
+
+              <figure class="hero-plate">
+                <div class="hero-image-frame">
+                  <img
+                    src="images/hero/hero_avian_atlas.jpg"
+                    alt="自然史典藏室中的翠鳥與熱帶鳥類標本及野外觀察素描本"
+                    referrerpolicy="no-referrer"
+                  />
+                </div>
+                <figcaption class="figure-caption">
+                  Fig. 01 — 自然史標本典藏台與野外素描手札，收錄六大洲代表性鳥類影像檔案。
+                </figcaption>
+              </figure>
+            </div>
+
+            <!-- Operational Atlas Strip -->
+            <div class="atlas-kpi-strip" aria-label="典藏統計摘要">
+              <div class="kpi-item">
+                <span class="kpi-value tabular-nums" id="kpi-species-count">18</span>
+                <span class="kpi-label">收錄代表鳥種</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-value tabular-nums">6</span>
+                <span class="kpi-label">大洲地理分區資料夾</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-value tabular-nums">6</span>
+                <span class="kpi-label">主要生態棲地類型</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-value tabular-nums" id="kpi-saved-count">0</span>
+                <span class="kpi-label">個人觀察筆記收藏</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive World Atlas Section -->
+        <section id="atlas-section" class="atlas-section">
+          <div class="container">
+            <div class="section-header">
+              <div>
+                <p class="section-kicker">01. 洲際標本圖錄</p>
+                <h2 class="section-title">依地理分布與生態特徵檢索鳥類</h2>
+              </div>
+              <p class="section-summary">
+                所有鳥種影像皆依照所屬洲際分類存放於本地圖檔資料夾，點擊任一標本卡即可進入獨立博物誌典藏頁。
+              </p>
+            </div>
+
+            <!-- Continent Filter Tabs -->
+            <div
+              class="continent-tabs"
+              role="tablist"
+              aria-label="洲際分區篩選"
+              id="continent-tabs"
+            ></div>
+
+            <!-- Workspace Filter Toolbar -->
+            <div class="filter-toolbar" aria-label="圖錄篩選工具列">
+              <div class="search-field">
+                <label for="search-input" class="sr-only">搜尋鳥類名稱、學名或科別</label>
+                <svg
+                  class="search-icon"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  aria-hidden="true"
+                >
+                  <circle cx="9" cy="9" r="5.5" />
+                  <path d="M13.5 13.5L17 17" stroke-linecap="round" />
+                </svg>
+                <input
+                  type="search"
+                  id="search-input"
+                  class="filter-input"
+                  placeholder="搜尋中文名、英文名、拉丁學名或科別..."
+                  autocomplete="off"
+                />
+              </div>
+
+              <div class="filter-selects">
+                <div class="select-wrap">
+                  <label for="habitat-filter" class="sr-only">依棲地篩選</label>
+                  <select id="habitat-filter" class="filter-select">
+                    <option value="all">全部生態棲地</option>
+                    <option value="森林與雨林">森林與雨林</option>
+                    <option value="濕地與湖泊">濕地與湖泊</option>
+                    <option value="草原與荒漠">草原與荒漠</option>
+                    <option value="高山與岩壁">高山與岩壁</option>
+                    <option value="海洋與海岸">海洋與海岸</option>
+                    <option value="極地冰原">極地冰原</option>
+                  </select>
+                </div>
+
+                <div class="select-wrap">
+                  <label for="status-filter" class="sr-only">依保育等級篩選</label>
+                  <select id="status-filter" class="filter-select">
+                    <option value="all">全部保育等級</option>
+                    <option value="LC">無危 (LC)</option>
+                    <option value="NT">近危 (NT)</option>
+                    <option value="VU">易危 (VU)</option>
+                    <option value="EN">瀕危 (EN)</option>
+                    <option value="CR">極危 (CR)</option>
+                  </select>
+                </div>
+
+                <div class="select-wrap">
+                  <label for="sort-select" class="sr-only">排序方式</label>
+                  <select id="sort-select" class="filter-select">
+                    <option value="accession">依圖錄編號排序</option>
+                    <option value="wingspan-desc">依翼展由大至小</option>
+                    <option value="length-desc">依體長由大至小</option>
+                    <option value="status-risk">依保育受威脅程度</option>
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  id="favorites-only-btn"
+                  class="btn btn-outline filter-toggle"
+                  aria-pressed="false"
+                >
+                  僅顯示已收藏
+                </button>
+              </div>
+            </div>
+
+            <!-- Results Status Bar -->
+            <div class="results-bar">
+              <p class="results-count" id="results-count">顯示 18 筆標本紀錄</p>
+              <button type="button" id="reset-filters-btn" class="btn-link" hidden>
+                重設所有篩選條件
+              </button>
+            </div>
+
+            <!-- Bird Cards Grid -->
+            <div id="birds-grid" class="birds-grid" aria-live="polite"></div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state" hidden>
+              <p class="empty-title">找不到符合條件的鳥類標本</p>
+              <p class="empty-desc">
+                請嘗試更改關鍵字、切換洲際分區，或重設棲地與保育等級篩選。
+              </p>
+              <button type="button" id="empty-reset-btn" class="btn btn-outline">
+                顯示全部鳥種
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Habitats & Wingspan Comparative Section -->
+        <section id="habitats-section" class="habitats-section">
+          <div class="container">
+            <div class="section-header">
+              <div>
+                <p class="section-kicker">02. 棲地生態與體型尺度</p>
+                <h2 class="section-title">六大生態棲地與翼展比例對照</h2>
+              </div>
+              <p class="section-summary">
+                點選棲地可快速篩選對應鳥種；右側尺度表依翼展公分數呈現從小型河畔翠鳥到南大洋巨型信天翁的飛翔跨度。
+              </p>
+            </div>
+
+            <div class="habitats-layout">
+              <div id="habitats-grid" class="habitats-grid"></div>
+
+              <div class="wingspan-panel">
+                <div class="panel-head">
+                  <h3 class="panel-title">代表鳥種翼展對照（cm）</h3>
+                  <span class="panel-note">點擊條目可開啟該鳥種標本頁</span>
+                </div>
+                <div id="wingspan-chart" class="wingspan-chart"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Personal Field Notebook Section -->
+        <section id="notebook-section" class="notebook-section">
+          <div class="container">
+            <div class="section-header">
+              <div>
+                <p class="section-kicker">03. 個人野外觀察筆記</p>
+                <h2 class="section-title">已收藏標本與觀察紀錄</h2>
+              </div>
+              <div class="notebook-actions">
+                <button type="button" id="export-notes-btn" class="btn btn-outline">
+                  匯出觀察紀錄 (.txt)
+                </button>
+              </div>
+            </div>
+
+            <div id="notebook-list" class="notebook-list"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- SPA Specimen Accession Detail View (#/bird/:id) -->
+      <section
+        id="detail-view"
+        class="spa-view detail-view"
+        aria-labelledby="detail-title"
+        hidden
+      >
+        <div class="container">
+          <div class="detail-topbar">
+            <button type="button" id="back-to-atlas-btn" class="btn-link back-link">
+              ← 返回洲際圖錄
+            </button>
+            <div class="detail-pager">
+              <button type="button" id="prev-bird-btn" class="btn btn-outline">
+                上一筆標本
+              </button>
+              <button type="button" id="next-bird-btn" class="btn btn-outline">
+                下一筆標本
+              </button>
+            </div>
+          </div>
+
+          <div id="detail-content" class="detail-layout"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Image Zoom Lightbox -->
+    <div
+      id="lightbox"
+      class="lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lightbox-caption"
+      hidden
+    >
+      <div class="lightbox-backdrop" data-close-lightbox="true"></div>
+      <div class="lightbox-stage">
+        <button
+          type="button"
+          id="lightbox-close-btn"
+          class="lightbox-close"
+          aria-label="關閉放大檢視"
+        >
+          關閉檢視 ×
+        </button>
+        <img id="lightbox-img" src="" alt="" referrerpolicy="no-referrer" />
+        <p id="lightbox-caption" class="lightbox-caption"></p>
+      </div>
+    </div>
+
+    <!-- Institutional Footer -->
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-col">
+          <p class="footer-brand">世界鳥類圖鑑 · World Birds Atlas</p>
+          <p class="footer-desc">
+            純 HTML、CSS 與 JavaScript 建構的靜態單頁應用程式，所有鳥類影像依洲際分類存放於本地
+            <code>images/</code> 資料夾，支援 GitHub Pages（Deploy from a branch）直接部署。
+          </p>
+        </div>
+        <div class="footer-links">
+          <a href="#/overview">典藏總覽</a>
+          <a href="#/atlas">洲際圖錄</a>
+          <a href="#/habitats">棲地翼展</a>
+          <a href="#/notebook">觀察筆記</a>
+        </div>
+        <p class="footer-meta">
+          鳥類標本攝影圖檔來源自 Wikimedia Commons 公開授權檔案及自然史典藏主視覺。
+        </p>
+      </div>
+    </footer>
+
+    <script defer src="js/birds-data.js"></script>
+    <script defer src="js/app.js"></script>
+  </body>
+</html>
