@@ -6,6 +6,7 @@
   var STORAGE_FAVORITES_KEY = 'world_birds_atlas_favorites_v1';
   var STORAGE_NOTES_KEY = 'world_birds_atlas_notes_v1';
   var STORAGE_QUIZ_BEST_KEY = 'world_birds_atlas_quiz_best_v1';
+  var STORAGE_FIELD_GALLERY_KEY = 'world_birds_atlas_field_gallery_v1';
 
   var STATUS_RISK_ORDER = {
     CR: 5,
@@ -38,6 +39,21 @@
       selectedAnswer: null,
       history: [],
       bestScore: Number(loadJsonStorage(STORAGE_QUIZ_BEST_KEY, 0)) || 0
+    },
+    field: {
+      birdId: DATA.birds[0].id,
+      habitat: DATA.birds[0].habitat,
+      timeOfDay: 'dawn',
+      weather: 'clear',
+      trust: 55,
+      lastFedFoodId: null,
+      feedingSuccessAt: 0,
+      foodDrop: null,
+      logMessage: '',
+      gallery: loadJsonStorage(STORAGE_FIELD_GALLERY_KEY, []),
+      rafId: null,
+      imageCache: {},
+      lastDrawAt: 0
     },
     activeBirdId: null,
     lastAtlasScrollY: 0
@@ -303,6 +319,15 @@
       var qLabel = quizCallBtn.querySelector('.call-btn-label');
       if (qLabel) {
         qLabel.textContent = qPlaying ? '停止鳥語音' : '播放考題鳥語音';
+      }
+    }
+    if (els.fieldCallBtn) {
+      var fPlaying = state.playingBirdId === state.field.birdId;
+      els.fieldCallBtn.classList.toggle('is-playing', fPlaying);
+      els.fieldCallBtn.setAttribute('aria-pressed', fPlaying ? 'true' : 'false');
+      var fLabel = els.fieldCallBtn.querySelector('.call-btn-label');
+      if (fLabel) {
+        fLabel.textContent = fPlaying ? '停止鳥語音' : '播放鳥語音';
       }
     }
   }
@@ -1207,6 +1232,7 @@
       escapeHtml(bird.call) +
       '</p>' +
       '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center">' +
       '<button type="button" id="detail-call-btn" class="call-btn' +
       (playing ? ' is-playing' : '') +
       '" aria-pressed="' +
@@ -1217,6 +1243,10 @@
       (playing ? '停止鳥語音' : '播放鳥語音') +
       '</span>' +
       '</button>' +
+      '<button type="button" id="detail-open-field-btn" class="btn btn-outline">' +
+      '前往棲地餵食與攝影' +
+      '</button>' +
+      '</div>' +
       '</div>' +
       '<div class="detail-spectrum-wrap">' +
       '<div class="detail-spectrum-meta">' +
@@ -1298,6 +1328,13 @@
     if (detailCallBtn) {
       detailCallBtn.addEventListener('click', function () {
         toggleBirdCall(bird.id);
+      });
+    }
+
+    var detailOpenFieldBtn = document.getElementById('detail-open-field-btn');
+    if (detailOpenFieldBtn) {
+      detailOpenFieldBtn.addEventListener('click', function () {
+        window.location.hash = '#/field/' + bird.id;
       });
     }
 
@@ -1552,6 +1589,1155 @@
     spectrumState.rafId = window.requestAnimationFrame(renderDetailSpectrumFrame);
   }
 
+  /* ========================================================================
+     Field Feeding & Wildlife Photography Studio
+     ======================================================================== */
+
+  function saveFieldGallery() {
+    try {
+      window.localStorage.setItem(
+        STORAGE_FIELD_GALLERY_KEY,
+        JSON.stringify(state.field.gallery)
+      );
+    } catch (e) {
+      // If storage quota is tight, trim oldest captured snapshot and retry once
+      if (state.field.gallery.length > 1) {
+        state.field.gallery.pop();
+        try {
+          window.localStorage.setItem(
+            STORAGE_FIELD_GALLERY_KEY,
+            JSON.stringify(state.field.gallery)
+          );
+        } catch (err) {
+          // Ignore unrecoverable storage error
+        }
+      }
+    }
+  }
+
+  function getTimeLabel(timeId) {
+    var list = DATA.environmentOptions.timesOfDay;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === timeId) return list[i].label;
+    }
+    return timeId;
+  }
+
+  function getWeatherLabel(weatherId) {
+    var list = DATA.environmentOptions.weathers;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === weatherId) return list[i].label;
+    }
+    return weatherId;
+  }
+
+  function getFeedItemById(feedId) {
+    var list = DATA.feedItems;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === feedId) return list[i];
+    }
+    return null;
+  }
+
+  function evaluateFieldEcology(bird, habitat, timeOfDay, weather) {
+    var eco = bird.ecology || {
+      activityPeriod: 'diurnal',
+      activityLabel: '日行性',
+      preferredWeather: ['clear'],
+      preferredFoods: ['insects'],
+      feedingTip: ''
+    };
+
+    var habitatMatch = bird.habitat === habitat;
+    var habitatScore = habitatMatch ? 45 : 8;
+
+    var timeScore = 15;
+    if (eco.activityPeriod === 'diurnal') {
+      if (timeOfDay === 'noon') timeScore = 35;
+      else if (timeOfDay === 'dawn' || timeOfDay === 'dusk') timeScore = 28;
+      else timeScore = 4;
+    } else if (eco.activityPeriod === 'crepuscular') {
+      if (timeOfDay === 'dawn' || timeOfDay === 'dusk') timeScore = 35;
+      else if (timeOfDay === 'noon') timeScore = 20;
+      else timeScore = 10;
+    } else if (eco.activityPeriod === 'nocturnal') {
+      if (timeOfDay === 'night') timeScore = 35;
+      else if (timeOfDay === 'dusk') timeScore = 28;
+      else if (timeOfDay === 'dawn') timeScore = 15;
+      else timeScore = 2;
+    }
+
+    var weatherPreferred = eco.preferredWeather.indexOf(weather) !== -1;
+    var weatherScore = weatherPreferred ? 20 : 8;
+    if (!weatherPreferred && weather === 'snow' && bird.habitat === '森林與雨林') {
+      weatherScore = 0;
+    }
+
+    var envScore = Math.min(100, habitatScore + timeScore + weatherScore);
+    var recentlyFed =
+      state.field.feedingSuccessAt > 0 && Date.now() - state.field.feedingSuccessAt < 7500;
+
+    var mood = 'cautious';
+    var moodLabel = '遠處觀望中';
+    var tone = 'cautious';
+    var distanceLabel = '中距離試探取景';
+
+    if (recentlyFed && envScore >= 55) {
+      mood = 'feeding';
+      moodLabel = '安心靠近覓食中';
+      tone = 'ideal';
+      distanceLabel = '近距離黃金生態瞬間';
+    } else if (envScore >= 76) {
+      mood = 'present';
+      moodLabel = '適應現身活動';
+      tone = 'ideal';
+      distanceLabel = state.field.trust >= 70 ? '近距離清晰構圖' : '中近距離自然取景';
+    } else if (envScore >= 46) {
+      mood = 'cautious';
+      moodLabel = '保持警戒觀望';
+      tone = 'cautious';
+      distanceLabel = '中遠距離觀望';
+    } else {
+      mood = 'hidden';
+      moodLabel = '環境不適・隱蔽躲藏';
+      tone = 'hidden';
+      distanceLabel = '遠距模糊剪影';
+    }
+
+    var exposure = 'ISO 200 · 1/1000s · f/4.0';
+    if (timeOfDay === 'dawn' || timeOfDay === 'dusk') {
+      exposure = weather === 'mist' || weather === 'rain' ? 'ISO 800 · 1/400s · f/2.8' : 'ISO 400 · 1/640s · f/3.5';
+    } else if (timeOfDay === 'night') {
+      exposure = 'ISO 3200 · 1/125s · f/2.0';
+    } else if (weather === 'rain' || weather === 'mist') {
+      exposure = 'ISO 500 · 1/500s · f/4.0';
+    }
+
+    return {
+      habitatMatch: habitatMatch,
+      timeScore: timeScore,
+      weatherPreferred: weatherPreferred,
+      envScore: envScore,
+      mood: mood,
+      moodLabel: moodLabel,
+      tone: tone,
+      distanceLabel: distanceLabel,
+      exposure: exposure
+    };
+  }
+
+  function buildEnvGuidanceMessage(bird, evalRes) {
+    if (!evalRes.habitatMatch) {
+      return (
+        '棲地不符：' +
+        bird.nameZh +
+        '原生棲息於「' +
+        bird.habitat +
+        '」，在「' +
+        state.field.habitat +
+        '」顯得相當緊繃。'
+      );
+    }
+    if (evalRes.timeScore < 15) {
+      return (
+        '作息時段不合：' +
+        bird.nameZh +
+        '屬於' +
+        bird.ecology.activityLabel +
+        '鳥類，目前為' +
+        getTimeLabel(state.field.timeOfDay) +
+        '，牠多半處於休息或隱蔽狀態。'
+      );
+    }
+    if (!evalRes.weatherPreferred) {
+      return (
+        '天候影響活動：目前「' +
+        getWeatherLabel(state.field.weather) +
+        '」並非' +
+        bird.nameZh +
+        '最偏好的氣候，不妨切換天候或先投餵合適食物試試。'
+      );
+    }
+    return (
+      '環境條件理想：' +
+      bird.nameZh +
+      '已在「' +
+      state.field.habitat +
+      '」自在現身，可依其食性投餵並按下快門。'
+    );
+  }
+
+  function getCachedBirdImage(bird) {
+    if (!bird) return null;
+    if (state.field.imageCache[bird.id]) {
+      return state.field.imageCache[bird.id];
+    }
+    var img = new Image();
+    if (bird.image.indexOf('http') === 0) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.src = bird.image;
+    state.field.imageCache[bird.id] = img;
+    return img;
+  }
+
+  function selectFieldBird(birdId, matchNative) {
+    var bird = getBirdById(birdId) || DATA.birds[0];
+    if (!bird) return;
+    state.field.birdId = bird.id;
+    if (matchNative) {
+      state.field.habitat = bird.habitat;
+    }
+    state.field.feedingSuccessAt = 0;
+    state.field.foodDrop = null;
+    state.field.lastFedFoodId = null;
+    state.field.trust = 50;
+
+    var evalRes = evaluateFieldEcology(
+      bird,
+      state.field.habitat,
+      state.field.timeOfDay,
+      state.field.weather
+    );
+    state.field.logMessage = buildEnvGuidanceMessage(bird, evalRes);
+    getCachedBirdImage(bird);
+    renderFieldStudioControls();
+    syncCallUI();
+  }
+
+  function matchNativeEnvironment() {
+    var bird = getBirdById(state.field.birdId) || DATA.birds[0];
+    if (!bird) return;
+    state.field.habitat = bird.habitat;
+    if (bird.ecology.activityPeriod === 'nocturnal') {
+      state.field.timeOfDay = 'night';
+    } else if (bird.ecology.activityPeriod === 'crepuscular') {
+      state.field.timeOfDay = 'dawn';
+    } else {
+      state.field.timeOfDay = 'noon';
+    }
+    state.field.weather = bird.ecology.preferredWeather[0] || 'clear';
+    state.field.trust = Math.max(state.field.trust, 62);
+    state.field.logMessage =
+      '已為「' +
+      bird.nameZh +
+      '」調整至最契合的原生棲地（' +
+      state.field.habitat +
+      '・' +
+      getTimeLabel(state.field.timeOfDay) +
+      '・' +
+      getWeatherLabel(state.field.weather) +
+      '），請投餵相符食源吸引靠近！';
+    renderFieldStudioControls();
+  }
+
+  function feedFieldBird(foodId) {
+    var bird = getBirdById(state.field.birdId);
+    var feedItem = getFeedItemById(foodId);
+    if (!bird || !feedItem) return;
+
+    state.field.lastFedFoodId = foodId;
+    var evalRes = evaluateFieldEcology(
+      bird,
+      state.field.habitat,
+      state.field.timeOfDay,
+      state.field.weather
+    );
+    var foodFits = bird.ecology.preferredFoods.indexOf(foodId) !== -1;
+
+    if (!foodFits) {
+      state.field.feedingSuccessAt = 0;
+      state.field.trust = Math.max(10, state.field.trust - 8);
+      state.field.foodDrop = {
+        foodId: foodId,
+        label: feedItem.label,
+        droppedAt: Date.now(),
+        accepted: false
+      };
+      state.field.logMessage =
+        '食性不符：' +
+        bird.nameZh +
+        '主要攝食「' +
+        bird.diet +
+        '」，對「' +
+        feedItem.label +
+        '」沒有興趣。';
+      if (AUDIO && AUDIO.playFeedSound) AUDIO.playFeedSound(false);
+    } else if (!evalRes.habitatMatch || evalRes.envScore < 48) {
+      state.field.feedingSuccessAt = 0;
+      state.field.trust = Math.max(15, state.field.trust - 3);
+      state.field.foodDrop = {
+        foodId: foodId,
+        label: feedItem.label,
+        droppedAt: Date.now(),
+        accepted: false
+      };
+      state.field.logMessage =
+        '食物正確但環境不適：「' +
+        feedItem.label +
+        '」雖符合食性，但' +
+        (!evalRes.habitatMatch
+          ? '此棲地並非牠的自然家園'
+          : '目前的時間或天候讓牠保持警戒不敢靠近') +
+        '。';
+      if (AUDIO && AUDIO.playFeedSound) AUDIO.playFeedSound(false);
+    } else {
+      var isPrimary = bird.ecology.preferredFoods[0] === foodId;
+      state.field.trust = Math.min(100, state.field.trust + (isPrimary ? 22 : 14));
+      state.field.feedingSuccessAt = Date.now();
+      state.field.foodDrop = {
+        foodId: foodId,
+        label: feedItem.label,
+        droppedAt: Date.now(),
+        accepted: true
+      };
+      state.field.logMessage =
+        '投餵成功：' +
+        bird.nameZh +
+        '欣然靠近享用「' +
+        feedItem.label +
+        '」' +
+        (isPrimary ? '（核心主食，親近度大幅提升）' : '（接受食源，緩步接近中）') +
+        '，快把握機會按下拍攝！';
+      if (AUDIO && AUDIO.playFeedSound) AUDIO.playFeedSound(true);
+    }
+
+    renderFieldStudioControls();
+  }
+
+  function renderFieldStudioControls() {
+    if (!els.fieldBirdSelect) return;
+
+    var bird = getBirdById(state.field.birdId) || DATA.birds[0];
+    if (!bird) return;
+
+    if (els.fieldBirdSelect.options.length !== DATA.birds.length) {
+      els.fieldBirdSelect.innerHTML = DATA.birds
+        .map(function (b) {
+          return (
+            '<option value="' +
+            escapeHtml(b.id) +
+            '">' +
+            escapeHtml(b.nameZh + ' · ' + b.continentLabel + '（' + b.habitat + '）') +
+            '</option>'
+          );
+        })
+        .join('');
+    }
+    els.fieldBirdSelect.value = bird.id;
+    els.fieldHabitatSelect.value = state.field.habitat;
+
+    els.fieldBirdMeta.textContent =
+      bird.continentLabel +
+      ' · 原生棲地：' +
+      bird.habitat +
+      ' · ' +
+      bird.ecology.activityLabel +
+      ' · ' +
+      bird.migrationType;
+    els.fieldBirdTip.textContent = bird.ecology.feedingTip;
+
+    els.fieldTimeGroup.innerHTML = DATA.environmentOptions.timesOfDay
+      .map(function (t) {
+        var active = state.field.timeOfDay === t.id;
+        return (
+          '<button type="button" class="env-seg-btn' +
+          (active ? ' is-active' : '') +
+          '" data-field-time="' +
+          escapeHtml(t.id) +
+          '" aria-pressed="' +
+          (active ? 'true' : 'false') +
+          '">' +
+          escapeHtml(t.label) +
+          '</button>'
+        );
+      })
+      .join('');
+
+    els.fieldWeatherGroup.innerHTML = DATA.environmentOptions.weathers
+      .map(function (w) {
+        var active = state.field.weather === w.id;
+        return (
+          '<button type="button" class="env-seg-btn' +
+          (active ? ' is-active' : '') +
+          '" data-field-weather="' +
+          escapeHtml(w.id) +
+          '" aria-pressed="' +
+          (active ? 'true' : 'false') +
+          '">' +
+          escapeHtml(w.label) +
+          '</button>'
+        );
+      })
+      .join('');
+
+    els.fieldFeedGrid.innerHTML = DATA.feedItems
+      .map(function (f) {
+        var isLast = state.field.lastFedFoodId === f.id;
+        return (
+          '<button type="button" class="feed-btn' +
+          (isLast ? ' is-last-fed' : '') +
+          '" data-feed-food="' +
+          escapeHtml(f.id) +
+          '" title="' +
+          escapeHtml(f.desc) +
+          '">' +
+          '<span class="feed-btn-title">' +
+          escapeHtml(f.label) +
+          '</span>' +
+          '<span class="feed-btn-sub">' +
+          escapeHtml(f.en) +
+          '</span>' +
+          '</button>'
+        );
+      })
+      .join('');
+
+    updateFieldStatusBar();
+  }
+
+  function updateFieldStatusBar() {
+    var bird = getBirdById(state.field.birdId);
+    if (!bird || !els.fieldBehaviorStatus) return;
+
+    var evalRes = evaluateFieldEcology(
+      bird,
+      state.field.habitat,
+      state.field.timeOfDay,
+      state.field.weather
+    );
+
+    els.fieldBehaviorStatus.textContent = evalRes.moodLabel;
+    els.fieldBehaviorStatus.setAttribute('data-tone', evalRes.tone);
+    els.fieldEnvSummary.textContent =
+      state.field.habitat +
+      ' · ' +
+      getTimeLabel(state.field.timeOfDay) +
+      ' · ' +
+      getWeatherLabel(state.field.weather);
+    els.fieldPhotoRating.textContent = '構圖條件：' + evalRes.distanceLabel;
+    els.fieldTrustReadout.textContent = '觀察親近度 ' + state.field.trust + '%';
+
+    if (state.field.logMessage) {
+      els.fieldObservationLog.textContent = state.field.logMessage;
+    }
+  }
+
+  function drawHabitatTerrain(ctx2d, width, height, habitat, timeOfDay, tSec) {
+    var isNight = timeOfDay === 'night';
+    var isDusk = timeOfDay === 'dusk';
+    var isDawn = timeOfDay === 'dawn';
+
+    var farColor = isNight ? '#1b2832' : isDusk ? '#4a3d49' : isDawn ? '#647670' : '#6c8276';
+    var midColor = isNight ? '#121d24' : isDusk ? '#362e35' : isDawn ? '#3d5649' : '#2d4a3a';
+    var nearColor = isNight ? '#0c1418' : isDusk ? '#261e20' : isDawn ? '#22362a' : '#183324';
+
+    if (habitat === '濕地與湖泊') {
+      farColor = isNight ? '#1c2b36' : isDusk ? '#554752' : '#738d93';
+      midColor = isNight ? '#15242d' : isDusk ? '#3a4c56' : '#4a6e77';
+      nearColor = isNight ? '#0e1b22' : isDusk ? '#28363c' : '#29494f';
+
+      // Distant hills
+      ctx2d.fillStyle = farColor;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, height * 0.62);
+      ctx2d.quadraticCurveTo(width * 0.3, height * 0.52, width * 0.65, height * 0.6);
+      ctx2d.lineTo(width, height * 0.56);
+      ctx2d.lineTo(width, height);
+      ctx2d.lineTo(0, height);
+      ctx2d.closePath();
+      ctx2d.fill();
+
+      // Reflective lake surface
+      ctx2d.fillStyle = midColor;
+      ctx2d.fillRect(0, height * 0.62, width, height * 0.38);
+
+      // Gentle water ripples
+      ctx2d.strokeStyle = isNight ? 'rgba(220,235,245,0.16)' : 'rgba(255,250,238,0.28)';
+      ctx2d.lineWidth = 1.2;
+      for (var w = 0; w < 6; w++) {
+        var ry = height * (0.67 + w * 0.05);
+        var rx = ((w * 130 + tSec * 12) % (width + 120)) - 60;
+        ctx2d.beginPath();
+        ctx2d.moveTo(rx, ry);
+        ctx2d.lineTo(rx + 68, ry);
+        ctx2d.stroke();
+      }
+
+      // Shoreline reeds
+      ctx2d.strokeStyle = nearColor;
+      ctx2d.lineWidth = 2;
+      for (var r = 0; r < 16; r++) {
+        var bx = width * 0.04 + r * 14 + (r > 7 ? width * 0.68 : 0);
+        var sway = Math.sin(tSec * 1.4 + r) * 4;
+        ctx2d.beginPath();
+        ctx2d.moveTo(bx, height);
+        ctx2d.quadraticCurveTo(bx + sway * 0.5, height * 0.78, bx + sway, height * 0.62 - (r % 3) * 14);
+        ctx2d.stroke();
+      }
+      return;
+    }
+
+    if (habitat === '草原與荒漠') {
+      farColor = isNight ? '#26231d' : isDusk ? '#7c533c' : '#b79c73';
+      midColor = isNight ? '#1b1812' : isDusk ? '#5c3c28' : '#8d734b';
+      nearColor = isNight ? '#120f0b' : isDusk ? '#3c2719' : '#5e4c2b';
+
+      // Rolling savanna dunes
+      ctx2d.fillStyle = farColor;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, height * 0.64);
+      ctx2d.quadraticCurveTo(width * 0.35, height * 0.54, width * 0.72, height * 0.62);
+      ctx2d.lineTo(width, height * 0.58);
+      ctx2d.lineTo(width, height);
+      ctx2d.lineTo(0, height);
+      ctx2d.closePath();
+      ctx2d.fill();
+
+      // Iconic Acacia tree silhouette on left
+      ctx2d.fillStyle = nearColor;
+      ctx2d.fillRect(width * 0.14, height * 0.44, 7, height * 0.28);
+      ctx2d.beginPath();
+      ctx2d.ellipse(width * 0.145, height * 0.43, width * 0.11, height * 0.055, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+
+      // Foreground grass plains
+      ctx2d.fillStyle = midColor;
+      ctx2d.fillRect(0, height * 0.68, width, height * 0.32);
+      return;
+    }
+
+    if (habitat === '高山與岩壁') {
+      farColor = isNight ? '#21262d' : isDusk ? '#5e5059' : '#7b848b';
+      midColor = isNight ? '#171b21' : isDusk ? '#41383f' : '#535b62';
+      nearColor = isNight ? '#0e1115' : isDusk ? '#262125' : '#31363b';
+
+      // Jagged mountain peaks
+      ctx2d.fillStyle = farColor;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, height * 0.72);
+      ctx2d.lineTo(width * 0.18, height * 0.42);
+      ctx2d.lineTo(width * 0.36, height * 0.58);
+      ctx2d.lineTo(width * 0.58, height * 0.34);
+      ctx2d.lineTo(width * 0.82, height * 0.56);
+      ctx2d.lineTo(width, height * 0.44);
+      ctx2d.lineTo(width, height);
+      ctx2d.lineTo(0, height);
+      ctx2d.closePath();
+      ctx2d.fill();
+
+      // Steep foreground rock ledge
+      ctx2d.fillStyle = nearColor;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, height * 0.72);
+      ctx2d.lineTo(width * 0.32, height * 0.68);
+      ctx2d.lineTo(width * 0.48, height * 0.76);
+      ctx2d.lineTo(width, height * 0.74);
+      ctx2d.lineTo(width, height);
+      ctx2d.lineTo(0, height);
+      ctx2d.closePath();
+      ctx2d.fill();
+      return;
+    }
+
+    if (habitat === '海洋與海岸') {
+      farColor = isNight ? '#142638' : isDusk ? '#3c546e' : '#3d6b8e';
+      nearColor = isNight ? '#0b1826' : isDusk ? '#243548' : '#1e4664';
+
+      ctx2d.fillStyle = farColor;
+      ctx2d.fillRect(0, height * 0.58, width, height * 0.42);
+
+      // Sea stack rock silhouette
+      ctx2d.fillStyle = isNight ? '#0c1218' : '#2f3840';
+      ctx2d.beginPath();
+      ctx2d.moveTo(width * 0.08, height * 0.62);
+      ctx2d.lineTo(width * 0.13, height * 0.38);
+      ctx2d.lineTo(width * 0.19, height * 0.42);
+      ctx2d.lineTo(width * 0.24, height * 0.62);
+      ctx2d.closePath();
+      ctx2d.fill();
+
+      // Animated ocean swells
+      ctx2d.fillStyle = nearColor;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, height * 0.72);
+      for (var sx = 0; sx <= width; sx += 24) {
+        var sy = height * 0.72 + Math.sin(sx * 0.025 + tSec * 1.8) * 6;
+        ctx2d.lineTo(sx, sy);
+      }
+      ctx2d.lineTo(width, height);
+      ctx2d.lineTo(0, height);
+      ctx2d.closePath();
+      ctx2d.fill();
+      return;
+    }
+
+    if (habitat === '極地冰原') {
+      var iceFar = isNight ? '#2d4152' : isDusk ? '#9fb4c7' : '#d5e4ef';
+      var iceMid = isNight ? '#1b2c3b' : isDusk ? '#6b8399' : '#8fb3cc';
+      var iceNear = isNight ? '#243849' : isDusk ? '#b8c9d8' : '#eef5fa';
+
+      ctx2d.fillStyle = iceMid;
+      ctx2d.fillRect(0, height * 0.6, width, height * 0.4);
+
+      // Tabular icebergs
+      ctx2d.fillStyle = iceFar;
+      ctx2d.beginPath();
+      ctx2d.moveTo(width * 0.08, height * 0.62);
+      ctx2d.lineTo(width * 0.14, height * 0.44);
+      ctx2d.lineTo(width * 0.3, height * 0.45);
+      ctx2d.lineTo(width * 0.35, height * 0.62);
+      ctx2d.closePath();
+      ctx2d.fill();
+
+      ctx2d.beginPath();
+      ctx2d.moveTo(width * 0.66, height * 0.62);
+      ctx2d.lineTo(width * 0.72, height * 0.48);
+      ctx2d.lineTo(width * 0.88, height * 0.46);
+      ctx2d.lineTo(width * 0.94, height * 0.62);
+      ctx2d.closePath();
+      ctx2d.fill();
+
+      // Pack ice shelf
+      ctx2d.fillStyle = iceNear;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, height * 0.72);
+      ctx2d.lineTo(width * 0.45, height * 0.7);
+      ctx2d.lineTo(width * 0.72, height * 0.75);
+      ctx2d.lineTo(width, height * 0.71);
+      ctx2d.lineTo(width, height);
+      ctx2d.lineTo(0, height);
+      ctx2d.closePath();
+      ctx2d.fill();
+      return;
+    }
+
+    // Default: 森林與雨林
+    ctx2d.fillStyle = farColor;
+    ctx2d.beginPath();
+    ctx2d.moveTo(0, height * 0.65);
+    ctx2d.quadraticCurveTo(width * 0.25, height * 0.48, width * 0.55, height * 0.6);
+    ctx2d.quadraticCurveTo(width * 0.82, height * 0.46, width, height * 0.58);
+    ctx2d.lineTo(width, height);
+    ctx2d.lineTo(0, height);
+    ctx2d.closePath();
+    ctx2d.fill();
+
+    // Canopy arches
+    ctx2d.fillStyle = midColor;
+    for (var c = 0; c < 8; c++) {
+      ctx2d.beginPath();
+      ctx2d.arc((width / 7) * c, height * 0.72, 68 + (c % 2) * 18, Math.PI, 0);
+      ctx2d.fill();
+    }
+
+    // Foreground forest floor & curved branch perch
+    ctx2d.fillStyle = nearColor;
+    ctx2d.fillRect(0, height * 0.74, width, height * 0.26);
+
+    ctx2d.strokeStyle = nearColor;
+    ctx2d.lineWidth = 8;
+    ctx2d.lineCap = 'round';
+    ctx2d.beginPath();
+    ctx2d.moveTo(0, height * 0.56);
+    ctx2d.quadraticCurveTo(width * 0.18, height * 0.6, width * 0.28, height * 0.55);
+    ctx2d.stroke();
+  }
+
+  function renderFieldSceneToContext(ctx2d, width, height, now, forCapture) {
+    var bird = getBirdById(state.field.birdId) || DATA.birds[0];
+    var habitat = state.field.habitat;
+    var timeOfDay = state.field.timeOfDay;
+    var weather = state.field.weather;
+    var tSec = now * 0.001;
+    var evalRes = evaluateFieldEcology(bird, habitat, timeOfDay, weather);
+
+    // 1. Sky gradient by time of day
+    var skyGrad = ctx2d.createLinearGradient(0, 0, 0, height * 0.76);
+    if (timeOfDay === 'dawn') {
+      skyGrad.addColorStop(0, '#5a6f82');
+      skyGrad.addColorStop(0.55, '#d3a588');
+      skyGrad.addColorStop(1, '#f3dcc2');
+    } else if (timeOfDay === 'dusk') {
+      skyGrad.addColorStop(0, '#2c3650');
+      skyGrad.addColorStop(0.55, '#8c5347');
+      skyGrad.addColorStop(1, '#df9a6d');
+    } else if (timeOfDay === 'night') {
+      skyGrad.addColorStop(0, '#0c131d');
+      skyGrad.addColorStop(0.65, '#192638');
+      skyGrad.addColorStop(1, '#263848');
+    } else {
+      skyGrad.addColorStop(0, '#8db0c4');
+      skyGrad.addColorStop(0.6, '#d7e3e4');
+      skyGrad.addColorStop(1, '#f4efe4');
+    }
+    ctx2d.fillStyle = skyGrad;
+    ctx2d.fillRect(0, 0, width, height);
+
+    // Subtle stars & moon at night, sun disc at dawn/dusk/noon
+    if (timeOfDay === 'night') {
+      ctx2d.fillStyle = 'rgba(248, 246, 238, 0.65)';
+      var stars = [
+        [0.12, 0.14],
+        [0.24, 0.09],
+        [0.37, 0.18],
+        [0.52, 0.11],
+        [0.68, 0.08],
+        [0.84, 0.15],
+        [0.91, 0.24]
+      ];
+      stars.forEach(function (st) {
+        ctx2d.beginPath();
+        ctx2d.arc(width * st[0], height * st[1], 1.4, 0, Math.PI * 2);
+        ctx2d.fill();
+      });
+      ctx2d.fillStyle = 'rgba(246, 241, 224, 0.85)';
+      ctx2d.beginPath();
+      ctx2d.arc(width * 0.82, height * 0.2, 18, 0, Math.PI * 2);
+      ctx2d.fill();
+    } else if (weather !== 'rain') {
+      var sunY = timeOfDay === 'noon' ? height * 0.18 : height * 0.42;
+      var sunX = timeOfDay === 'dusk' ? width * 0.22 : width * 0.78;
+      ctx2d.fillStyle =
+        timeOfDay === 'noon' ? 'rgba(255, 250, 232, 0.7)' : 'rgba(255, 224, 178, 0.62)';
+      ctx2d.beginPath();
+      ctx2d.arc(sunX, sunY, timeOfDay === 'noon' ? 22 : 28, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+
+    // 2. Habitat terrain
+    drawHabitatTerrain(ctx2d, width, height, habitat, timeOfDay, tSec);
+
+    // 3. Mist layer behind subject
+    if (weather === 'mist') {
+      ctx2d.fillStyle = timeOfDay === 'night' ? 'rgba(180, 198, 210, 0.18)' : 'rgba(251, 249, 245, 0.36)';
+      var shift = Math.sin(tSec * 0.45) * 18;
+      ctx2d.beginPath();
+      ctx2d.ellipse(width * 0.35 + shift, height * 0.56, width * 0.42, height * 0.12, 0, 0, Math.PI * 2);
+      ctx2d.ellipse(width * 0.72 - shift, height * 0.64, width * 0.38, height * 0.11, 0, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+
+    // 4. Dropped food marker (active for 7s)
+    var foodDrop = state.field.foodDrop;
+    if (foodDrop && Date.now() - foodDrop.droppedAt < 7500) {
+      var dropAge = (Date.now() - foodDrop.droppedAt) / 1000;
+      var fallT = Math.min(1, dropAge / 0.45);
+      var fx = width * 0.5;
+      var fy = height * (0.45 + 0.34 * fallT);
+      ctx2d.save();
+      ctx2d.fillStyle = foodDrop.accepted ? '#f4e8c1' : '#a8a29e';
+      ctx2d.strokeStyle = foodDrop.accepted ? '#14532d' : '#57534e';
+      ctx2d.lineWidth = 1.5;
+      ctx2d.beginPath();
+      ctx2d.arc(fx, fy, 7, 0, Math.PI * 2);
+      ctx2d.fill();
+      ctx2d.stroke();
+      if (foodDrop.accepted) {
+        ctx2d.font = '600 11px "Noto Sans TC", sans-serif';
+        ctx2d.fillStyle = '#fbf9f5';
+        ctx2d.textAlign = 'center';
+        ctx2d.fillText(foodDrop.label, fx, fy + 20);
+      }
+      ctx2d.restore();
+    }
+
+    // 5. Bird Specimen Subject positioned by behavioral readiness
+    var targetRadius = height * 0.25;
+    var bx = width * 0.5;
+    var by = height * 0.5;
+    var birdAlpha = 0.96;
+
+    if (evalRes.mood === 'feeding') {
+      targetRadius = height * 0.29;
+      bx = width * 0.5;
+      by = height * 0.51 + Math.sin(tSec * 3.2) * 3.5;
+      birdAlpha = 1;
+    } else if (evalRes.mood === 'present') {
+      targetRadius = height * 0.24;
+      bx = width * 0.52 + Math.sin(tSec * 1.1) * 5;
+      by = height * 0.49 + Math.cos(tSec * 1.5) * 2.5;
+      birdAlpha = 0.96;
+    } else if (evalRes.mood === 'cautious') {
+      targetRadius = height * 0.17;
+      bx = width * 0.68 + Math.sin(tSec * 0.8) * 3;
+      by = height * 0.46;
+      birdAlpha = 0.84;
+    } else {
+      targetRadius = height * 0.125;
+      bx = width * 0.79;
+      by = height * 0.42;
+      birdAlpha = 0.5;
+    }
+
+    var img = getCachedBirdImage(bird);
+    ctx2d.save();
+    ctx2d.globalAlpha = birdAlpha;
+
+    // Soft outer halo ring integrating specimen plate into landscape
+    ctx2d.beginPath();
+    ctx2d.arc(bx, by, targetRadius + 4, 0, Math.PI * 2);
+    ctx2d.fillStyle = timeOfDay === 'night' ? 'rgba(15, 23, 30, 0.55)' : 'rgba(251, 249, 245, 0.35)';
+    ctx2d.fill();
+
+    ctx2d.beginPath();
+    ctx2d.arc(bx, by, targetRadius, 0, Math.PI * 2);
+    ctx2d.clip();
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      var imgAspect = img.naturalWidth / img.naturalHeight;
+      var boxSize = targetRadius * 2;
+      var drawW = boxSize;
+      var drawH = boxSize;
+      if (imgAspect > 1) {
+        drawW = boxSize * imgAspect;
+      } else {
+        drawH = boxSize / imgAspect;
+      }
+      ctx2d.drawImage(img, bx - drawW / 2, by - drawH / 2, drawW, drawH);
+    } else {
+      ctx2d.fillStyle = '#e7e0d4';
+      ctx2d.fillRect(bx - targetRadius, by - targetRadius, targetRadius * 2, targetRadius * 2);
+    }
+
+    // Subtle atmospheric lighting tint over bird portrait
+    if (timeOfDay === 'night') {
+      ctx2d.fillStyle = 'rgba(15, 30, 48, 0.34)';
+      ctx2d.fillRect(bx - targetRadius, by - targetRadius, targetRadius * 2, targetRadius * 2);
+    } else if (timeOfDay === 'dusk') {
+      ctx2d.fillStyle = 'rgba(154, 72, 42, 0.16)';
+      ctx2d.fillRect(bx - targetRadius, by - targetRadius, targetRadius * 2, targetRadius * 2);
+    } else if (timeOfDay === 'dawn') {
+      ctx2d.fillStyle = 'rgba(232, 188, 138, 0.14)';
+      ctx2d.fillRect(bx - targetRadius, by - targetRadius, targetRadius * 2, targetRadius * 2);
+    }
+    ctx2d.restore();
+
+    // Crisp museum plate border around bird medallion
+    ctx2d.save();
+    ctx2d.globalAlpha = birdAlpha;
+    ctx2d.strokeStyle = evalRes.mood === 'feeding' ? '#f5efe6' : 'rgba(251, 249, 245, 0.72)';
+    ctx2d.lineWidth = evalRes.mood === 'feeding' ? 2.5 : 1.5;
+    ctx2d.beginPath();
+    ctx2d.arc(bx, by, targetRadius, 0, Math.PI * 2);
+    ctx2d.stroke();
+    ctx2d.restore();
+
+    // 6. Foreground weather particles (rain or snow)
+    if (weather === 'rain') {
+      ctx2d.strokeStyle = 'rgba(226, 236, 242, 0.42)';
+      ctx2d.lineWidth = 1;
+      for (var rp = 0; rp < 42; rp++) {
+        var rxPos = ((rp * 37 + tSec * 90) % (width + 40)) - 20;
+        var ryPos = ((rp * 53 + tSec * 380) % (height + 40)) - 20;
+        ctx2d.beginPath();
+        ctx2d.moveTo(rxPos, ryPos);
+        ctx2d.lineTo(rxPos - 7, ryPos + 18);
+        ctx2d.stroke();
+      }
+    } else if (weather === 'snow') {
+      ctx2d.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      for (var sp = 0; sp < 36; sp++) {
+        var sxPos = ((sp * 43 + Math.sin(tSec + sp) * 18) % width + width) % width;
+        var syPos = ((sp * 61 + tSec * 42) % (height + 20)) - 10;
+        ctx2d.beginPath();
+        ctx2d.arc(sxPos, syPos, sp % 2 === 0 ? 2.1 : 1.4, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+    }
+
+    // 7. Camera Viewfinder Overlay (live viewfinder only)
+    if (!forCapture) {
+      // Subtle rule-of-thirds corner guides
+      ctx2d.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx2d.lineWidth = 1;
+      [width / 3, (width * 2) / 3].forEach(function (gx) {
+        ctx2d.beginPath();
+        ctx2d.moveTo(gx, 14);
+        ctx2d.lineTo(gx, height - 28);
+        ctx2d.stroke();
+      });
+
+      // Autofocus bracket around bird subject
+      var bPad = targetRadius + 10;
+      var bracketLen = 12;
+      ctx2d.strokeStyle =
+        evalRes.tone === 'ideal'
+          ? '#a7f3d0'
+          : evalRes.tone === 'cautious'
+          ? '#fde68a'
+          : 'rgba(255,255,255,0.45)';
+      ctx2d.lineWidth = 1.8;
+
+      var left = bx - bPad;
+      var right = bx + bPad;
+      var top = by - bPad;
+      var bottom = by + bPad;
+
+      // Top-left, top-right, bottom-left, bottom-right brackets
+      ctx2d.beginPath();
+      ctx2d.moveTo(left, top + bracketLen);
+      ctx2d.lineTo(left, top);
+      ctx2d.lineTo(left + bracketLen, top);
+
+      ctx2d.moveTo(right - bracketLen, top);
+      ctx2d.lineTo(right, top);
+      ctx2d.lineTo(right, top + bracketLen);
+
+      ctx2d.moveTo(left, bottom - bracketLen);
+      ctx2d.lineTo(left, bottom);
+      ctx2d.lineTo(left + bracketLen, bottom);
+
+      ctx2d.moveTo(right - bracketLen, bottom);
+      ctx2d.lineTo(right, bottom);
+      ctx2d.lineTo(right, bottom - bracketLen);
+      ctx2d.stroke();
+
+      // Viewfinder exposure readout bar
+      ctx2d.fillStyle = 'rgba(20, 18, 16, 0.56)';
+      ctx2d.fillRect(0, height - 26, width, 26);
+      ctx2d.fillStyle = '#f5f2eb';
+      ctx2d.font = '500 11px "IBM Plex Mono", monospace';
+      ctx2d.textAlign = 'left';
+      ctx2d.fillText(evalRes.exposure, 12, height - 9);
+      ctx2d.textAlign = 'right';
+      ctx2d.fillText('AF ' + evalRes.moodLabel, width - 12, height - 9);
+    }
+  }
+
+  function renderFieldFrame(now) {
+    var canvas = els.fieldStageCanvas;
+    if (!canvas || (els.catalogView && els.catalogView.hidden)) {
+      state.field.rafId = null;
+      return;
+    }
+
+    var prefersReducedMotion =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion && now - state.field.lastDrawAt < 250) {
+      state.field.rafId = window.requestAnimationFrame(renderFieldFrame);
+      return;
+    }
+    state.field.lastDrawAt = now;
+
+    var rect = canvas.getBoundingClientRect();
+    var width = Math.max(300, Math.round(rect.width || 640));
+    var height = Math.max(200, Math.round(rect.height || Math.round(width * 0.625)));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+
+    var ctx2d = canvas.getContext('2d');
+    if (ctx2d) {
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderFieldSceneToContext(ctx2d, width, height, now, false);
+    }
+
+    updateFieldStatusBar();
+    state.field.rafId = window.requestAnimationFrame(renderFieldFrame);
+  }
+
+  function startFieldLoop() {
+    if (state.field.rafId !== null) {
+      window.cancelAnimationFrame(state.field.rafId);
+    }
+    state.field.rafId = window.requestAnimationFrame(renderFieldFrame);
+  }
+
+  function captureFieldPhoto() {
+    var bird = getBirdById(state.field.birdId);
+    if (!bird) return;
+
+    var evalRes = evaluateFieldEcology(
+      bird,
+      state.field.habitat,
+      state.field.timeOfDay,
+      state.field.weather
+    );
+
+    if (AUDIO && AUDIO.playShutterSound) {
+      AUDIO.playShutterSound();
+    }
+
+    if (els.fieldShutterFlash) {
+      els.fieldShutterFlash.classList.add('is-flashing');
+      setTimeout(function () {
+        els.fieldShutterFlash.classList.remove('is-flashing');
+      }, 150);
+    }
+
+    // Compose archival museum plate snapshot
+    var snapCanvas = document.createElement('canvas');
+    snapCanvas.width = 760;
+    snapCanvas.height = 520;
+    var sctx = snapCanvas.getContext('2d');
+    if (!sctx) return;
+
+    renderFieldSceneToContext(sctx, 760, 444, performance.now(), true);
+
+    // Bottom warm-paper archival label plate
+    sctx.fillStyle = '#fbf9f5';
+    sctx.fillRect(0, 444, 760, 76);
+    sctx.strokeStyle = '#d6d0c4';
+    sctx.lineWidth = 1;
+    sctx.beginPath();
+    sctx.moveTo(0, 444.5);
+    sctx.lineTo(760, 444.5);
+    sctx.stroke();
+
+    sctx.fillStyle = '#1c1917';
+    sctx.font = '600 18px "Noto Serif TC", serif';
+    sctx.textAlign = 'left';
+    sctx.fillText(bird.nameZh + ' · ' + bird.scientific, 20, 474);
+
+    sctx.fillStyle = '#57534e';
+    sctx.font = '400 13px "Noto Sans TC", sans-serif';
+    var metaLine =
+      bird.accession +
+      ' · ' +
+      state.field.habitat +
+      ' · ' +
+      getTimeLabel(state.field.timeOfDay) +
+      ' · ' +
+      getWeatherLabel(state.field.weather) +
+      ' · ' +
+      evalRes.moodLabel;
+    sctx.fillText(metaLine, 20, 499);
+
+    var capturedTime = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+    sctx.textAlign = 'right';
+    sctx.fillStyle = '#78716c';
+    sctx.font = '400 12px "IBM Plex Mono", monospace';
+    sctx.fillText(capturedTime, 740, 499);
+
+    var dataUrl = '';
+    try {
+      dataUrl = snapCanvas.toDataURL('image/jpeg', 0.84);
+    } catch (e) {
+      return;
+    }
+
+    var record = {
+      id: 'photo_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      birdId: bird.id,
+      birdName: bird.nameZh,
+      scientific: bird.scientific,
+      habitat: state.field.habitat,
+      timeLabel: getTimeLabel(state.field.timeOfDay),
+      weatherLabel: getWeatherLabel(state.field.weather),
+      moodLabel: evalRes.moodLabel,
+      distanceLabel: evalRes.distanceLabel,
+      capturedAt: capturedTime,
+      dataUrl: dataUrl
+    };
+
+    state.field.gallery.unshift(record);
+    if (state.field.gallery.length > 12) {
+      state.field.gallery = state.field.gallery.slice(0, 12);
+    }
+    saveFieldGallery();
+    renderFieldGallery();
+
+    state.field.logMessage =
+      '快門已記錄：「' +
+      bird.nameZh +
+      '」— ' +
+      evalRes.distanceLabel +
+      '，相片已儲存至下方野外攝影紀錄相簿。';
+    updateFieldStatusBar();
+  }
+
+  function renderFieldGallery() {
+    if (!els.fieldGalleryGrid) return;
+    var items = state.field.gallery || [];
+    els.fieldGalleryCount.textContent =
+      items.length > 0
+        ? '已拍攝 ' + items.length + ' 張野外生態攝影紀錄（保存於本機）'
+        : '尚未拍攝生態紀錄照片';
+    els.fieldClearGalleryBtn.hidden = items.length === 0;
+
+    if (items.length === 0) {
+      els.fieldGalleryGrid.innerHTML =
+        '<div class="field-gallery-empty">' +
+        '調整上方棲地、日照時段與氣候後投餵相符食源，再點擊「拍攝生態照片」，您的野外攝影作品將會典藏於此。' +
+        '</div>';
+      return;
+    }
+
+    els.fieldGalleryGrid.innerHTML = items
+      .map(function (item) {
+        return (
+          '<article class="field-photo-card">' +
+          '<img class="field-photo-thumb" src="' +
+          escapeHtml(item.dataUrl) +
+          '" alt="' +
+          escapeHtml(item.birdName + ' 野外攝影紀錄') +
+          '" loading="lazy" />' +
+          '<div class="field-photo-body">' +
+          '<p class="field-photo-meta tabular-nums">' +
+          escapeHtml(item.habitat + ' · ' + item.timeLabel + ' · ' + item.weatherLabel) +
+          '</p>' +
+          '<h4 class="field-photo-title">' +
+          escapeHtml(item.birdName) +
+          '</h4>' +
+          '<p class="field-photo-note">' +
+          escapeHtml(item.moodLabel + ' · ' + item.distanceLabel) +
+          '</p>' +
+          '<div class="field-photo-actions">' +
+          '<button type="button" class="btn-link" data-download-photo="' +
+          escapeHtml(item.id) +
+          '">下載相片 (.jpg)</button>' +
+          '<button type="button" class="btn-link" data-open-bird="' +
+          escapeHtml(item.birdId) +
+          '">查看標本</button>' +
+          '<button type="button" class="btn-link" style="color:var(--ink-muted)" data-delete-photo="' +
+          escapeHtml(item.id) +
+          '">刪除</button>' +
+          '</div>' +
+          '</div>' +
+          '</article>'
+        );
+      })
+      .join('');
+  }
+
+  function downloadFieldPhoto(photoId) {
+    var item = null;
+    for (var i = 0; i < state.field.gallery.length; i++) {
+      if (state.field.gallery[i].id === photoId) {
+        item = state.field.gallery[i];
+        break;
+      }
+    }
+    if (!item || !item.dataUrl) return;
+    var a = document.createElement('a');
+    a.href = item.dataUrl;
+    a.download = 'field-photo-' + item.birdId + '.jpg';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function initFieldStudio() {
+    var firstBird = getBirdById(state.field.birdId) || DATA.birds[0];
+    if (firstBird) {
+      getCachedBirdImage(firstBird);
+      var evalRes = evaluateFieldEcology(
+        firstBird,
+        state.field.habitat,
+        state.field.timeOfDay,
+        state.field.weather
+      );
+      state.field.logMessage = buildEnvGuidanceMessage(firstBird, evalRes);
+    }
+    renderFieldStudioControls();
+    renderFieldGallery();
+    startFieldLoop();
+  }
+
   function openLightbox(bird) {
     els.lightboxImg.src = bird.image;
     els.lightboxImg.alt = bird.nameZh + ' (' + bird.scientific + ')';
@@ -1614,6 +2800,20 @@
     state.activeBirdId = null;
     els.detailView.hidden = true;
     els.catalogView.hidden = false;
+    if (state.field.rafId === null) {
+      startFieldLoop();
+    }
+
+    if (hash.indexOf('#/field/') === 0) {
+      var targetFieldBirdId = decodeURIComponent(hash.slice('#/field/'.length));
+      var targetBird = getBirdById(targetFieldBirdId);
+      if (targetBird) {
+        selectFieldBird(targetBird.id, true);
+      }
+      updateActiveNav('habitats');
+      scrollToSection('field-studio-section');
+      return;
+    }
 
     if (hash === '#/atlas') {
       updateActiveNav('atlas');
@@ -1621,6 +2821,9 @@
     } else if (hash === '#/habitats') {
       updateActiveNav('habitats');
       scrollToSection('habitats-section');
+    } else if (hash === '#/field') {
+      updateActiveNav('habitats');
+      scrollToSection('field-studio-section');
     } else if (hash === '#/notebook') {
       updateActiveNav('notebook');
       scrollToSection('notebook-section');
@@ -1988,6 +3191,121 @@
 
     els.exportNotesBtn.addEventListener('click', exportNotebookTxt);
 
+    if (els.fieldBirdSelect) {
+      els.fieldBirdSelect.addEventListener('change', function () {
+        selectFieldBird(els.fieldBirdSelect.value, true);
+      });
+    }
+
+    if (els.fieldMatchEnvBtn) {
+      els.fieldMatchEnvBtn.addEventListener('click', matchNativeEnvironment);
+    }
+
+    if (els.fieldHabitatSelect) {
+      els.fieldHabitatSelect.addEventListener('change', function () {
+        state.field.habitat = els.fieldHabitatSelect.value;
+        var bird = getBirdById(state.field.birdId);
+        if (bird) {
+          var evalRes = evaluateFieldEcology(
+            bird,
+            state.field.habitat,
+            state.field.timeOfDay,
+            state.field.weather
+          );
+          state.field.logMessage = buildEnvGuidanceMessage(bird, evalRes);
+        }
+        renderFieldStudioControls();
+      });
+    }
+
+    if (els.fieldTimeGroup) {
+      els.fieldTimeGroup.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-field-time]');
+        if (!btn) return;
+        state.field.timeOfDay = btn.getAttribute('data-field-time');
+        var bird = getBirdById(state.field.birdId);
+        if (bird) {
+          var evalRes = evaluateFieldEcology(
+            bird,
+            state.field.habitat,
+            state.field.timeOfDay,
+            state.field.weather
+          );
+          state.field.logMessage = buildEnvGuidanceMessage(bird, evalRes);
+        }
+        renderFieldStudioControls();
+      });
+    }
+
+    if (els.fieldWeatherGroup) {
+      els.fieldWeatherGroup.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-field-weather]');
+        if (!btn) return;
+        state.field.weather = btn.getAttribute('data-field-weather');
+        var bird = getBirdById(state.field.birdId);
+        if (bird) {
+          var evalRes = evaluateFieldEcology(
+            bird,
+            state.field.habitat,
+            state.field.timeOfDay,
+            state.field.weather
+          );
+          state.field.logMessage = buildEnvGuidanceMessage(bird, evalRes);
+        }
+        renderFieldStudioControls();
+      });
+    }
+
+    if (els.fieldFeedGrid) {
+      els.fieldFeedGrid.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-feed-food]');
+        if (!btn) return;
+        feedFieldBird(btn.getAttribute('data-feed-food'));
+      });
+    }
+
+    if (els.fieldCallBtn) {
+      els.fieldCallBtn.addEventListener('click', function () {
+        toggleBirdCall(state.field.birdId);
+      });
+    }
+
+    if (els.fieldCaptureBtn) {
+      els.fieldCaptureBtn.addEventListener('click', captureFieldPhoto);
+    }
+
+    if (els.fieldClearGalleryBtn) {
+      els.fieldClearGalleryBtn.addEventListener('click', function () {
+        state.field.gallery = [];
+        saveFieldGallery();
+        renderFieldGallery();
+      });
+    }
+
+    if (els.fieldGalleryGrid) {
+      els.fieldGalleryGrid.addEventListener('click', function (e) {
+        var dlBtn = e.target.closest('[data-download-photo]');
+        if (dlBtn) {
+          downloadFieldPhoto(dlBtn.getAttribute('data-download-photo'));
+          return;
+        }
+        var openBtn = e.target.closest('[data-open-bird]');
+        if (openBtn) {
+          navigateToBird(openBtn.getAttribute('data-open-bird'));
+          return;
+        }
+        var delBtn = e.target.closest('[data-delete-photo]');
+        if (delBtn) {
+          var pid = delBtn.getAttribute('data-delete-photo');
+          state.field.gallery = state.field.gallery.filter(function (item) {
+            return item.id !== pid;
+          });
+          saveFieldGallery();
+          renderFieldGallery();
+        }
+      });
+    }
+
     els.lightboxCloseBtn.addEventListener('click', closeLightbox);
     els.lightbox.addEventListener('click', function (e) {
       if (e.target.getAttribute('data-close-lightbox') === 'true') {
@@ -2041,6 +3359,26 @@
       emptyState: document.getElementById('empty-state'),
       habitatsGrid: document.getElementById('habitats-grid'),
       wingspanChart: document.getElementById('wingspan-chart'),
+      fieldBirdSelect: document.getElementById('field-bird-select'),
+      fieldMatchEnvBtn: document.getElementById('field-match-env-btn'),
+      fieldBirdMeta: document.getElementById('field-bird-meta'),
+      fieldBirdTip: document.getElementById('field-bird-tip'),
+      fieldHabitatSelect: document.getElementById('field-habitat-select'),
+      fieldTimeGroup: document.getElementById('field-time-group'),
+      fieldWeatherGroup: document.getElementById('field-weather-group'),
+      fieldFeedGrid: document.getElementById('field-feed-grid'),
+      fieldTrustReadout: document.getElementById('field-trust-readout'),
+      fieldBehaviorStatus: document.getElementById('field-behavior-status'),
+      fieldEnvSummary: document.getElementById('field-env-summary'),
+      fieldPhotoRating: document.getElementById('field-photo-rating'),
+      fieldStageCanvas: document.getElementById('field-stage-canvas'),
+      fieldShutterFlash: document.getElementById('field-shutter-flash'),
+      fieldObservationLog: document.getElementById('field-observation-log'),
+      fieldCallBtn: document.getElementById('field-call-btn'),
+      fieldCaptureBtn: document.getElementById('field-capture-btn'),
+      fieldGalleryCount: document.getElementById('field-gallery-count'),
+      fieldClearGalleryBtn: document.getElementById('field-clear-gallery-btn'),
+      fieldGalleryGrid: document.getElementById('field-gallery-grid'),
       notebookList: document.getElementById('notebook-list'),
       quizModeTabs: document.getElementById('quiz-mode-tabs'),
       quizProgressText: document.getElementById('quiz-progress-text'),
@@ -2065,6 +3403,7 @@
 
     renderAllDynamicViews();
     renderHabitatsAndWingspan();
+    initFieldStudio();
     startNewQuiz('mixed');
     bindEvents();
     handleRouteChange();

@@ -44,6 +44,60 @@
     }
   ];
 
+  var feedItems = [
+    {
+      id: 'fish',
+      label: '鮮活溪魚與海魚',
+      en: 'Fresh Fish',
+      desc: '小型淡水魚、鮭魚或海魚，適合魚食性與涉禽鳥類。'
+    },
+    {
+      id: 'fruit',
+      label: '野果與熱帶果實',
+      en: 'Wild Fruits',
+      desc: '森林漿果、無花果與樟科野果，富含水分與天然糖分。'
+    },
+    {
+      id: 'insects',
+      label: '林間昆蟲與甲蟲',
+      en: 'Insects & Beetles',
+      desc: '蝗蟲、甲蟲與落葉層無脊椎動物，提供高蛋白能量。'
+    },
+    {
+      id: 'rodents_reptiles',
+      label: '鼠類與小型爬蟲',
+      en: 'Small Prey & Reptiles',
+      desc: '田鼠、蜥蜴與小型蛇類，吸引夜間與草原猛禽巡獵。'
+    },
+    {
+      id: 'nuts_seeds',
+      label: '堅果、穀類與苔蕨',
+      en: 'Nuts, Seeds & Ferns',
+      desc: '硬殼堅果、野生種子與苔蕨嫩芽，適合強喙與地棲鳥類。'
+    },
+    {
+      id: 'krill_squid',
+      label: '南極磷蝦與表層魷魚',
+      en: 'Krill & Squid',
+      desc: '高緯度海洋磷蝦與頭足類，為遠洋與極地海鳥主食。'
+    }
+  ];
+
+  var environmentOptions = {
+    timesOfDay: [
+      { id: 'dawn', label: '黎明微曦' },
+      { id: 'noon', label: '正午晴空' },
+      { id: 'dusk', label: '黃昏暮色' },
+      { id: 'night', label: '靜謐深夜' }
+    ],
+    weathers: [
+      { id: 'clear', label: '晴朗微風' },
+      { id: 'mist', label: '山林晨霧' },
+      { id: 'rain', label: '細雨綿綿' },
+      { id: 'snow', label: '風雪嚴寒' }
+    ]
+  };
+
   var birds = [
     {
       id: 'taiwan-blue-magpie',
@@ -71,6 +125,13 @@
       image: 'images/asia/taiwan_blue_magpie.jpg',
       summary: '臺灣特有種，擁有寶藍色羽翼與極長的白尖尾羽，常以家族群飛形式穿越林間，被譽為「長尾山娘」。',
       essay: '臺灣藍鵲是臺灣低海拔闊葉林最具代表性的大型鴉科鳥類。牠們最顯著的特徵是鮮紅色的嘴喙與雙足、深黑的頭頸，以及占全身一半以上長度的藍白色長尾羽。繁殖季期間具有強烈的護巢與合作生殖行為，同巢的亞成鳥會協助親鳥餵養幼雛，並共同驅離靠近領地的掠食者。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['clear', 'mist'],
+        preferredFoods: ['fruit', 'insects'],
+        feedingTip: '臺灣藍鵲活躍於白天至黃昏的闊葉林冠，偏愛成熟野果與大型昆蟲。'
+      },
       credit: 'Wikimedia Commons · 亞洲典藏資料夾'
     },
     {
@@ -99,6 +160,13 @@
       image: 'images/asia/red_crowned_crane.jpg',
       summary: '體型高挑優雅的東亞大型涉禽，頭頂裸露朱紅色皮膚，冬季常於雪原濕地中展翅求偶起舞。',
       essay: '丹頂鶴在東亞文化中象徵長壽與高潔，其修長潔白的身軀搭配黑色次級飛羽，停棲時常讓尾部看似黑色。牠們終生奉行一夫一妻制，每逢冬末春初便會進行同步跳躍、拋枝與仰天齊鳴的求偶舞蹈。由於東亞天然蘆葦濕地縮減，野生族群高度依賴保護區濕地的維繫。',
+      ecology: {
+        activityPeriod: 'crepuscular',
+        activityLabel: '晨昏活躍',
+        preferredWeather: ['clear', 'snow'],
+        preferredFoods: ['fish', 'nuts_seeds'],
+        feedingTip: '丹頂鶴常於黎明或黃昏在結霜濕地淺灘覓食魚蝦與穀物，冬雪無礙其優雅活動。'
+      },
       credit: 'Wikimedia Commons · 亞洲典藏資料夾'
     },
     {
@@ -127,6 +195,13 @@
       image: 'images/asia/indian_peafowl.jpg',
       summary: '雄鳥頸部閃耀金屬鈷藍光澤，並擁有鑲滿眼斑的上尾覆羽，展屏時可形成華麗的扇形羽陣。',
       essay: '藍孔雀原生於印度次大陸的乾燥疏林與農林交錯地帶。雄鳥令人驚嘆的「尾屏」其實是由多達一百五十餘枚延長的上尾覆羽構成，羽片微結構會產生結構色干涉，在不同光線角度下閃爍藍綠與銅金色光芒。儘管尾部極長，藍孔雀在遭遇地面威脅時仍能迅速起飛棲息至高樹枝頭。',
+      ecology: {
+        activityPeriod: 'crepuscular',
+        activityLabel: '晨昏活躍',
+        preferredWeather: ['clear', 'mist'],
+        preferredFoods: ['nuts_seeds', 'insects'],
+        feedingTip: '藍孔雀習慣在清晨與傍晚陽光柔和時走出林緣開闊地啄食種子與地面昆蟲。'
+      },
       credit: 'Wikimedia Commons · 亞洲典藏資料夾'
     },
     {
@@ -155,6 +230,13 @@
       image: 'images/europe/common_kingfisher.jpg',
       summary: '體型嬌小卻色彩濃烈的水岸獵手，能從河岸低枝以極小水花垂直俯衝入水精準捕魚。',
       essay: '普通翠鳥是歐洲河流生態健康的重要指標物種。牠的背部呈電光藍綠色，腹部則為鮮明橙栗色，在陽光下宛如飛馳的藍寶石。翠鳥俯衝入水前會透過雙重中央窩眼部結構精確修正水面折射誤差，並於沙質河岸垂直面挖掘長達一公尺的水平巢洞育雛。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['clear', 'mist'],
+        preferredFoods: ['fish', 'insects'],
+        feedingTip: '翠鳥需要白天晴朗能看清水下魚影的清澈溪流環境，大雨混濁水域會降低捕魚意願。'
+      },
       credit: 'Wikimedia Commons · 歐洲典藏資料夾'
     },
     {
@@ -183,6 +265,13 @@
       image: 'images/europe/atlantic_puffin.jpg',
       summary: '繁殖季換上紅黃藍三色巨喙的海鳥，能潛入六十公尺深海並一次銜住十餘條小魚帶回懸崖巢穴。',
       essay: '北極海鸚一年中有大半時間獨自在北大西洋開闊海域漂泊，僅在春夏之交聚集於陡峭海崖的草坡洞穴繁殖。牠們鮮豔的三角形嘴喙外鞘會在冬季脫落，呈現較為黯淡的灰褐色。嘴喙上緣與舌頭長有向後傾斜的角質刺，讓海鸚在水中張嘴追捕下一條魚時，已捕獲的魚群不會滑落。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['clear', 'rain'],
+        preferredFoods: ['fish', 'krill_squid'],
+        feedingTip: '北極海鸚在白天於海崖與大洋間往返潛泳捕撈小魚與磷蝦，海霧細雨亦不影響返巢。'
+      },
       credit: 'Wikimedia Commons · 歐洲典藏資料夾'
     },
     {
@@ -211,6 +300,13 @@
       image: 'images/europe/barn_owl.jpg',
       summary: '擁有心形白色面盤的夜間猛禽，靠著不對稱耳孔與鋸齒狀飛羽在完全漆黑中無聲精準捕鼠。',
       essay: '倉鴞是歐洲鄉野農舍與開闊草原上極為高效的夜間掠食者。牠心形的臉部羽毛如同一面立體聲波反射鏡，能將地面微弱的鼠類沙沙聲精準導向左右高低位置不對稱的耳孔，使牠不需視覺輔助即可鎖定獵物方位。飛羽前緣的梳狀鋸齒結構更能打散氣流湍流，實現近乎無聲的滑翔。',
+      ecology: {
+        activityPeriod: 'nocturnal',
+        activityLabel: '夜行性',
+        preferredWeather: ['clear', 'mist'],
+        preferredFoods: ['rodents_reptiles'],
+        feedingTip: '倉鴞為典型夜行性猛禽，正午強光會躲藏於暗處休息，夜晚無雨時最容易出沒捕鼠。'
+      },
       credit: 'Wikimedia Commons · 歐洲典藏資料夾'
     },
     {
@@ -239,6 +335,13 @@
       image: 'images/americas/resplendent_quetzal.jpg',
       summary: '中美洲雲霧林的傳奇羽鳥，雄鳥兼具翠綠羽冠、赤紅胸腹與長達一公尺的飄逸尾覆羽。',
       essay: '鳳尾綠咬鵑在古代馬雅與阿茲特克文明中被尊為羽蛇神的化身。雄鳥在繁殖季生出兩根極長的翠綠上尾覆羽，飛行時如同在潮濕霧氣中流動的絲帶。牠們極度依賴高海拔原始雲霧林內的野生樟科果實，且偏好在腐朽的枯立木樹洞中築巢，因此對森林砍伐極為敏感。',
+      ecology: {
+        activityPeriod: 'crepuscular',
+        activityLabel: '晨昏活躍',
+        preferredWeather: ['mist', 'rain'],
+        preferredFoods: ['fruit', 'insects'],
+        feedingTip: '鳳尾綠咬鵑偏好潮濕多霧的黎明與黃昏森林樹冠，酷愛整顆吞食野生酪梨與森林果實。'
+      },
       credit: 'Wikimedia Commons · 美洲典藏資料夾'
     },
     {
@@ -267,6 +370,13 @@
       image: 'images/americas/bald_eagle.jpg',
       summary: '北美洲最負盛名的漁獵猛禽，成鳥潔白頭頸搭配鮮黃鉤喙，於河口低空掠水抓魚氣勢磅礴。',
       essay: '白頭海鵰在二十世紀中葉曾因殺蟲劑 DDT 導致蛋殼變薄而瀕臨滅絕，但在禁用該藥劑與棲地復育後，其族群在北美洲成功大幅回升。牠們多半沿著富含鮭魚的峽灣與大河築巢，巨型樹巢可沿用數十年並逐年加築，重量甚至可達一公噸以上。幼鳥需待四至五年換羽後，才會長出標誌性的純白頭羽。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['clear', 'rain'],
+        preferredFoods: ['fish'],
+        feedingTip: '白頭海鵰白天常盤旋於大河與湖泊上空，憑藉敏銳視力俯衝抓捕水面大型魚類。'
+      },
       credit: 'Wikimedia Commons · 美洲典藏資料夾'
     },
     {
@@ -295,6 +405,13 @@
       image: 'images/americas/scarlet_macaw.jpg',
       summary: '身披鮮紅、金黃與鈷藍三原色羽衣的巨型鸚鵡，常成對比翼飛越亞馬遜河岸黏土壁。',
       essay: '五彩金剛鸚鵡擁有極為強健的彎曲鳥喙，能輕易咬碎多數動物無法開啟的硬殼果實。在祕魯與巴西的亞馬遜河畔，成群金剛鸚鵡每日清晨會聚集於富含鈉與礦物質的紅褐色黏土崖壁舔食泥土，藉此中和未成熟果實與種子中所含的植物鹼毒素。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['clear', 'rain'],
+        preferredFoods: ['nuts_seeds', 'fruit'],
+        feedingTip: '五彩金剛鸚鵡偏好日間晴朗的熱帶雨林，會用強壯鉤喙咬開硬殼堅果與熱帶果實。'
+      },
       credit: 'Wikimedia Commons · 美洲典藏資料夾'
     },
     {
@@ -323,6 +440,13 @@
       image: 'images/africa/lilac_breasted_roller.jpg',
       summary: '融合紫丁香粉、松石綠與寶藍色的非洲草原精靈，求偶時會在高空翻滾並直線俯衝展現羽色。',
       essay: '紫胸佛法僧經常靜靜停棲在非洲草原的金合歡樹梢或枯枝最高點，居高臨下掃視地面昆蟲與小型爬蟲的動靜。牠英文俗名中的 Roller 源自其獨特的求偶飛行特技：雄鳥會攀升至高空後收攏雙翼快速翻滾俯衝，同時展開寶藍色的翼羽與修長的外側尾羽，在烈日下極為耀眼。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['clear'],
+        preferredFoods: ['insects', 'rodents_reptiles'],
+        feedingTip: '紫胸佛法僧喜歡晴朗陽光下的草原制高點，待地面昆蟲或蜥蜴出現便快速俯衝捕捉。'
+      },
       credit: 'Wikimedia Commons · 非洲典藏資料夾'
     },
     {
@@ -351,6 +475,13 @@
       image: 'images/africa/shoebill.jpg',
       summary: '宛如史前恐龍遺存的巨型沼澤鳥類，以木鞋般寬大的鉤狀巨喙聞名，能靜止數小時等待肺魚浮上水面。',
       essay: '鯨頭鸛是鯨頭鸛科僅存的唯一物種，身高可達一點五公尺。牠極端寬厚的嘴喙長達二十餘公分，前端帶有銳利鉤尖，能像捕獸夾般瞬間猛撲穿透泥水，切開肺魚或大型鯰魚滑溜的身軀。鯨頭鸛喜愛孤獨活動於人跡罕至的深水紙莎草沼澤，其野生族群總數目前僅剩數千隻。',
+      ecology: {
+        activityPeriod: 'crepuscular',
+        activityLabel: '晨昏活躍',
+        preferredWeather: ['mist', 'rain'],
+        preferredFoods: ['fish', 'rodents_reptiles'],
+        feedingTip: '鯨頭鸛習慣在薄霧或陰涼晨昏靜立於沼澤淺水處，耐心伏擊浮上水面換氣的魚類。'
+      },
       credit: 'Wikimedia Commons · 非洲典藏資料夾'
     },
     {
@@ -379,6 +510,13 @@
       image: 'images/africa/secretarybird.jpg',
       summary: '長著鶴般修長雙腿與腦後長羽冠的步行猛禽，在非洲草原日行數十公里以高速猛踹制伏毒蛇。',
       essay: '蛇鷲與多數仰賴高空俯衝捕獵的猛禽不同，牠絕大部分時間都以優雅的步伐在非洲草原上徒步巡獵。面對眼鏡蛇或鼓腹噝蛇等劇毒獵物時，蛇鷲會張開雙翼作為盾牌阻擋毒蛇視線，同時在十五毫秒內以覆蓋厚實角質鱗片的腳爪施以相當於自身體重五倍的猛力連續踐踏，瞬間震暈獵物。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['clear'],
+        preferredFoods: ['rodents_reptiles', 'insects'],
+        feedingTip: '蛇鷲於白天晴朗的草原開闊地帶徒步巡獵，專門鎖定地面爬蟲、蛇類與大型蝗蟲。'
+      },
       credit: 'Wikimedia Commons · 非洲典藏資料夾'
     },
     {
@@ -407,6 +545,13 @@
       image: 'images/oceania/superb_lyrebird.jpg',
       summary: '自然界最傑出的聲音模仿專家，雄鳥於林間土丘展開形似古希臘里拉琴的十六枚華美尾羽獻藝。',
       essay: '華麗琴鳥屬於演化歷史極為古老的澳洲雀形目鳴禽。雄鳥會在森林地面耙出多個微隆起的展示土丘，在冬季晨霧中將如蕾絲般細緻的銀色尾羽向前翻折覆蓋頭頂，形成猶如里拉琴的弧線，並伴隨長達數十分鐘的串燒擬音鳴唱，內容涵蓋笑翠鳥、黑鳳頭鸚鵡乃至林區人類活動的聲響。',
+      ecology: {
+        activityPeriod: 'crepuscular',
+        activityLabel: '晨昏活躍',
+        preferredWeather: ['mist', 'rain'],
+        preferredFoods: ['insects'],
+        feedingTip: '華麗琴鳥偏愛濕潤多霧的清晨森林底層，會撥開潮濕落葉尋找蚯蚓與甲蟲幼蟲。'
+      },
       credit: 'Wikimedia Commons · 大洋洲典藏資料夾'
     },
     {
@@ -435,6 +580,13 @@
       image: 'images/oceania/southern_cassowary.jpg',
       summary: '無法飛行的雨林巨鳥，頭頂生有角質骨盔，亮藍頸部垂有紅色肉垂，是熱帶雨林關鍵的播種者。',
       essay: '南方鶴鴕是體重僅次於鴕鳥與鴯鶓的現存大型走禽。牠全身披著如同黑色鬃毛般粗硬的雙羽幹羽毛，適合在密布荊棘的雨林底層穿梭；頭頂中空的角質盔冠則能保護頭部並協助低頻鳴叫共鳴。由於許多澳洲北部的雨林喬木種子體積過大，唯有南方鶴鴕能整顆吞食並將完好種子遠距排出，維繫了雨林更新。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['mist', 'rain'],
+        preferredFoods: ['fruit'],
+        feedingTip: '南方鶴鴕於潮濕雨林底層漫步尋找整顆掉落的成熟果實，對雨林細雨適應極佳。'
+      },
       credit: 'Wikimedia Commons · 大洋洲典藏資料夾'
     },
     {
@@ -463,6 +615,13 @@
       image: 'images/oceania/kakapo.jpg',
       summary: '全世界唯一不會飛翔且夜行的胖碩綠鸚鵡，擁有一張如貓頭鷹般的面盤與淡淡的蜜果香氣。',
       essay: '鴞鸚鵡在數百萬年沒有陸生哺乳動物天敵的紐西蘭島嶼上，演化出放棄飛行能力、改以肥厚身軀在地面步行與攀樹的生活模式，壽命更可達八十年以上。自人類與外來鼬鼠登島後族群一度僅存五十餘隻，如今每一隻現存個體皆擁有專屬名字與無線電追蹤器，在嚴密離島保育下緩步復甦。',
+      ecology: {
+        activityPeriod: 'nocturnal',
+        activityLabel: '夜行性',
+        preferredWeather: ['mist', 'clear'],
+        preferredFoods: ['fruit', 'nuts_seeds'],
+        feedingTip: '鴞鸚鵡為嚴格夜行性鳥類，入夜後才會離開洞穴覓食淚柏果實、蕨類與嫩葉。'
+      },
       credit: 'Wikimedia Commons · 大洋洲典藏資料夾'
     },
     {
@@ -491,6 +650,13 @@
       image: 'images/antarctica/emperor_penguin.jpg',
       summary: '體型最大的企鵝物種，雄鳥在零下四十度的南極極夜中不吃不喝，將唯一的蛋置於腳背孵育兩個月。',
       essay: '帝企鵝是唯一選擇在南極嚴冬進行繁殖的企鵝。雌鳥產卵後便長途跋涉返回海洋補充能量，將重約四百五十公克的蛋交由雄鳥以腳背與腹部溫暖的育兒袋承接。面對時速超過一百五十公里的極地暴風雪，數千隻雄鳥會彼此緊密依偎成緩慢輪替內外圈的「抱團」隊形，共同撐過漫長極夜。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['snow', 'clear'],
+        preferredFoods: ['krill_squid', 'fish'],
+        feedingTip: '帝企鵝適應酷寒極地風雪，通常於白天躍入冰緣海域潛水捕食南極磷蝦與銀魚。'
+      },
       credit: 'Wikimedia Commons · 南極典藏資料夾'
     },
     {
@@ -519,6 +685,13 @@
       image: 'images/antarctica/wandering_albatross.jpg',
       summary: '現存翼展最寬闊的飛鳥，雙翼展開可達三點五公尺，憑藉動態滑翔幾乎不拍翅即可環繞南極飛行。',
       essay: '漂泊信天翁肩關節演化出特殊的肌腱鎖定機制，使其在面對南大洋劇烈西風時不須消耗肌肉力量即可將巨翼平穩展開，利用海浪上方的風速梯度進行「動態滑翔」，單次覓食飛行即可跨越上萬公里海域。牠們平均每兩年才成功養育一隻幼雛，是自然界最具耐心的大洋旅者。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['rain', 'clear'],
+        preferredFoods: ['krill_squid'],
+        feedingTip: '漂泊信天翁仰賴南大洋強勁海風動態滑翔，並在海面掠食烏賊、魷魚與磷蝦。'
+      },
       credit: 'Wikimedia Commons · 南極典藏資料夾'
     },
     {
@@ -547,6 +720,13 @@
       image: 'images/antarctica/snow_petrel.jpg',
       summary: '全身純白無瑕僅眼睛與嘴喙呈墨黑的極地鸌鳥，極少離開南極浮冰線以北，宛如冰原上的雪精靈。',
       essay: '雪鸌是地球上分布最靠南方的三種繁殖鳥類之一，牠們不僅終年在南極浮冰之間穿梭覓食，甚至能深入距海岸線數百公里的南極內陸冰原裸露山峰岩縫中築巢。全身純白的羽色提供絕佳的極地偽裝，遇險時還能從鼻管噴出帶有刺鼻魚油味的胃油驅敵。',
+      ecology: {
+        activityPeriod: 'diurnal',
+        activityLabel: '日行性',
+        preferredWeather: ['snow', 'clear'],
+        preferredFoods: ['krill_squid'],
+        feedingTip: '雪鸌能耐受極地嚴寒與降雪，在浮冰縫隙間低飛貼水捕食南極磷蝦與小型魚類。'
+      },
       credit: 'Wikimedia Commons · 南極典藏資料夾'
     }
   ];
@@ -554,6 +734,8 @@
   global.AVIAN_ATLAS_DATA = {
     continents: continents,
     habitats: habitats,
+    feedItems: feedItems,
+    environmentOptions: environmentOptions,
     birds: birds
   };
 })(window);

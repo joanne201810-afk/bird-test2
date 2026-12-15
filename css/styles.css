@@ -1387,6 +1387,339 @@ a {
 }
 
 /* ==========================================================================
+   Habitat Feeding & Wildlife Photography Studio Section
+   ========================================================================== */
+
+.field-studio-section {
+  padding-block: clamp(3rem, 5vw, 4.5rem);
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.field-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.field-controls-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: 1.25rem;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.field-control-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.field-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.field-block-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.field-select-full {
+  width: 100%;
+  min-width: 0;
+}
+
+.field-bird-meta {
+  margin: 0.2rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.field-bird-tip {
+  margin: 0;
+  font-size: 0.84375rem;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+.field-trust-readout {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.env-segmented-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.env-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  color: var(--ink-secondary);
+  font-size: 0.84375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out);
+}
+
+.env-seg-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.env-seg-btn.is-active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.feed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.feed-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.12rem;
+  min-height: 52px;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+.feed-btn:hover {
+  border-color: var(--accent-bronze);
+  background-color: var(--surface-alt);
+  transform: translateY(-1px);
+}
+
+.feed-btn.is-last-fed {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.feed-btn-title {
+  font-size: 0.84375rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.feed-btn-sub {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.field-stage-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.25rem;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.field-viewfinder-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.field-status-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.field-behavior-status {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.field-behavior-status[data-tone="cautious"] {
+  color: var(--accent-bronze);
+}
+
+.field-behavior-status[data-tone="hidden"] {
+  color: var(--ink-muted);
+}
+
+.field-env-summary,
+.field-photo-rating {
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.field-viewfinder-frame {
+  position: relative;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--surface-alt);
+}
+
+.field-stage-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.field-shutter-flash {
+  position: absolute;
+  inset: 0;
+  background-color: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-out);
+}
+
+.field-shutter-flash.is-flashing {
+  opacity: 0.78;
+  transition: opacity 40ms linear;
+}
+
+.field-camera-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.25rem;
+}
+
+.field-observation-log {
+  margin: 0;
+  flex: 1 1 280px;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
+.field-camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.field-gallery-wrap {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.field-gallery-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.15rem;
+}
+
+.field-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+.field-photo-card {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.field-photo-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface-alt);
+}
+
+.field-photo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem 1rem;
+}
+
+.field-photo-meta {
+  margin: 0;
+  font-size: 0.78125rem;
+  color: var(--ink-muted);
+}
+
+.field-photo-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.field-photo-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+}
+
+.field-photo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.field-gallery-empty {
+  grid-column: 1 / -1;
+  padding: 1.75rem 1.25rem;
+  text-align: center;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+/* ==========================================================================
    World Birds Ecology Quiz Section
    ========================================================================== */
 
@@ -2135,6 +2468,7 @@ a {
 @media (max-width: 1024px) {
   .hero-grid,
   .habitats-layout,
+  .field-studio-grid,
   .detail-layout,
   .atlas-map-layout,
   .quiz-card {
@@ -2142,6 +2476,7 @@ a {
   }
 
   .birds-grid,
+  .field-gallery-grid,
   .quiz-review-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2179,6 +2514,8 @@ a {
 
   .birds-grid,
   .habitats-grid,
+  .field-gallery-grid,
+  .feed-grid,
   .notebook-list,
   .footer-inner,
   .quiz-options,

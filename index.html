@@ -62,6 +62,7 @@
                 </p>
                 <div class="hero-actions">
                   <a href="#/atlas" class="btn btn-primary">瀏覽洲際圖錄</a>
+                  <a href="#/field" class="btn btn-outline">棲地餵食與攝影</a>
                   <button type="button" id="hero-random-btn" class="btn btn-text">
                     隨機開啟一種標本
                   </button>
@@ -420,12 +421,127 @@
           </div>
         </section>
 
+        <!-- Field Feeding & Wildlife Photography Studio Section -->
+        <section id="field-studio-section" class="field-studio-section">
+          <div class="container">
+            <div class="section-header">
+              <div>
+                <p class="section-kicker">03. 棲地環境餵食與野外攝影</p>
+                <h2 class="section-title">依鳥類習性調整環境與投餵拍攝</h2>
+              </div>
+              <p class="section-summary">
+                每種鳥類都有偏好的棲地、作息時段、天候條件與食性。依循習性營造適宜環境並投餵相符食物，吸引鳥兒現身覓食，捕捉珍貴的野外生態瞬間。
+              </p>
+            </div>
+
+            <div class="field-studio-grid">
+              <!-- Left Column: Species, Environment & Feeding Controls -->
+              <div class="field-controls-panel">
+                <div class="field-control-block">
+                  <div class="field-block-head">
+                    <label for="field-bird-select" class="field-block-label">觀察鳥種標本</label>
+                    <button type="button" id="field-match-env-btn" class="btn-link">
+                      切換至原生棲息時段
+                    </button>
+                  </div>
+                  <div class="select-wrap field-select-full">
+                    <select id="field-bird-select" class="filter-select"></select>
+                  </div>
+                  <p id="field-bird-meta" class="field-bird-meta"></p>
+                  <p id="field-bird-tip" class="field-bird-tip"></p>
+                </div>
+
+                <div class="field-control-block">
+                  <label for="field-habitat-select" class="field-block-label">觀察棲地環境</label>
+                  <div class="select-wrap field-select-full">
+                    <select id="field-habitat-select" class="filter-select">
+                      <option value="森林與雨林">森林與雨林</option>
+                      <option value="濕地與湖泊">濕地與湖泊</option>
+                      <option value="草原與荒漠">草原與荒漠</option>
+                      <option value="高山與岩壁">高山與岩壁</option>
+                      <option value="海洋與海岸">海洋與海岸</option>
+                      <option value="極地冰原">極地冰原</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field-control-block">
+                  <span class="field-block-label">日照與作息時段</span>
+                  <div id="field-time-group" class="env-segmented-grid" role="group" aria-label="時間光照調整"></div>
+                </div>
+
+                <div class="field-control-block">
+                  <span class="field-block-label">氣候與天候變化</span>
+                  <div id="field-weather-group" class="env-segmented-grid" role="group" aria-label="氣候天候調整"></div>
+                </div>
+
+                <div class="field-control-block">
+                  <div class="field-block-head">
+                    <span class="field-block-label">依食性投放食物</span>
+                    <span id="field-trust-readout" class="field-trust-readout tabular-nums">觀察親近度 0%</span>
+                  </div>
+                  <div id="field-feed-grid" class="feed-grid"></div>
+                </div>
+              </div>
+
+              <!-- Right Column: Live Field Camera Viewfinder & Actions -->
+              <div class="field-stage-panel">
+                <div class="field-viewfinder-top">
+                  <div class="field-status-pair">
+                    <span id="field-behavior-status" class="field-behavior-status">觀察準備中</span>
+                    <span id="field-env-summary" class="field-env-summary tabular-nums"></span>
+                  </div>
+                  <span id="field-photo-rating" class="field-photo-rating tabular-nums">最佳攝影距離：待接近</span>
+                </div>
+
+                <div class="field-viewfinder-frame">
+                  <canvas
+                    id="field-stage-canvas"
+                    class="field-stage-canvas"
+                    aria-label="鳥類棲地環境變化餵食與野外攝影取景畫布"
+                  ></canvas>
+                  <div id="field-shutter-flash" class="field-shutter-flash" aria-hidden="true"></div>
+                </div>
+
+                <div class="field-camera-bar">
+                  <p id="field-observation-log" class="field-observation-log" aria-live="polite">
+                    選擇目標鳥種並觀察環境是否符合其自然習性，適時投放食物即可引導靠近取景。
+                  </p>
+                  <div class="field-camera-actions">
+                    <button type="button" id="field-call-btn" class="call-btn" aria-pressed="false">
+                      <span class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+                      <span class="call-btn-label">播放鳥語音</span>
+                    </button>
+                    <button type="button" id="field-capture-btn" class="btn btn-primary">
+                      拍攝生態照片
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Captured Field Photography Album -->
+            <div class="field-gallery-wrap">
+              <div class="field-gallery-head">
+                <div>
+                  <h3 class="panel-title">野外攝影紀錄相簿</h3>
+                  <p id="field-gallery-count" class="panel-note tabular-nums">尚未拍攝生態紀錄照片</p>
+                </div>
+                <button type="button" id="field-clear-gallery-btn" class="btn-link" hidden>
+                  清空相簿
+                </button>
+              </div>
+              <div id="field-gallery-grid" class="field-gallery-grid"></div>
+            </div>
+          </div>
+        </section>
+
         <!-- Personal Field Notebook Section -->
         <section id="notebook-section" class="notebook-section">
           <div class="container">
             <div class="section-header">
               <div>
-                <p class="section-kicker">03. 個人野外觀察筆記</p>
+                <p class="section-kicker">04. 個人野外觀察筆記</p>
                 <h2 class="section-title">已收藏標本與觀察紀錄</h2>
               </div>
               <div class="notebook-actions">
@@ -444,7 +560,7 @@
           <div class="container">
             <div class="section-header">
               <div>
-                <p class="section-kicker">04. 世界鳥類生態小測驗</p>
+                <p class="section-kicker">05. 世界鳥類生態小測驗</p>
                 <h2 class="section-title">六大洲標本與鳴聲辨識挑戰</h2>
               </div>
               <p class="section-summary">
@@ -547,6 +663,7 @@
           <a href="#/overview">典藏總覽</a>
           <a href="#/atlas">洲際圖錄</a>
           <a href="#/habitats">棲地翼展</a>
+          <a href="#/field">餵食攝影</a>
           <a href="#/notebook">觀察筆記</a>
           <a href="#/quiz">生態測驗</a>
         </div>

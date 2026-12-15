@@ -771,6 +771,64 @@
     };
   }
 
+  function playShutterSound() {
+    var audioCtx = ensureContext();
+    if (!audioCtx) return false;
+    var now = audioCtx.currentTime;
+    // Crisp mechanical shutter curtain release + return click
+    scheduleNoiseBurst(audioCtx, masterGain, {
+      startAt: now,
+      freqStart: 2800,
+      freqEnd: 950,
+      q: 1.6,
+      duration: 0.045,
+      volume: 0.28
+    });
+    scheduleNoiseBurst(audioCtx, masterGain, {
+      startAt: now + 0.055,
+      freqStart: 1900,
+      freqEnd: 720,
+      q: 2.2,
+      duration: 0.035,
+      volume: 0.18
+    });
+    return true;
+  }
+
+  function playFeedSound(accepted) {
+    var audioCtx = ensureContext();
+    if (!audioCtx) return false;
+    var now = audioCtx.currentTime;
+    if (accepted) {
+      scheduleSoftTone(audioCtx, masterGain, {
+        startAt: now,
+        freqStart: 780,
+        freqEnd: 1120,
+        duration: 0.11,
+        volume: 0.16,
+        type: 'sine'
+      });
+      scheduleSoftTone(audioCtx, masterGain, {
+        startAt: now + 0.09,
+        freqStart: 1040,
+        freqEnd: 1380,
+        duration: 0.14,
+        volume: 0.14,
+        type: 'sine'
+      });
+    } else {
+      scheduleSoftTone(audioCtx, masterGain, {
+        startAt: now,
+        freqStart: 360,
+        freqEnd: 240,
+        duration: 0.14,
+        volume: 0.12,
+        type: 'triangle'
+      });
+    }
+    return true;
+  }
+
   global.AVIAN_AUDIO = {
     startAmbient: startAmbient,
     stopAmbient: stopAmbient,
@@ -787,6 +845,8 @@
       return activeBirdId;
     },
     getCallFrequencyData: getCallFrequencyData,
-    getCallAnalyserInfo: getCallAnalyserInfo
+    getCallAnalyserInfo: getCallAnalyserInfo,
+    playShutterSound: playShutterSound,
+    playFeedSound: playFeedSound
   };
 })(window);
